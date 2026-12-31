@@ -78,7 +78,7 @@ jobs:
         - name: construct 4
           steps: pull,construct-hud-light,construct-hud-dark,hud,pixels,keys,out,wm-pane
         - name: mc
-          steps: mc-remote,mc-sofa,mc-paths,acts-mc,mc-column,launcher-mc,mc-host,mc-scale,mc-handover,mc-morning
+          steps: mc-remote,mc-sofa,mc-paths,acts-mc,mc-column,launcher-mc,mc-host,mc-scale,mc-screens,mc-handover,mc-morning
         - name: looks 1
           steps: matrix,handover,virtual,launcher-click,file-drag
         - name: looks 2

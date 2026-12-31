@@ -192,21 +192,16 @@ pub(super) fn park(surface: &str, parent: &str) -> Command {
     }
 }
 
-/// Puts a window at a box of its parent, in the full screen or tiled.
-pub fn place(surface: &str, [x, y, w, h]: [f64; 4], full: bool) -> [Command; 2] {
+/// Puts a window at a box of its parent, in the states `states`.
+pub fn place(surface: &str, [x, y, w, h]: [f64; 4], states: Vec<ToplevelState>) -> [Command; 2] {
     #[allow(clippy::cast_possible_truncation, reason = "pixels of a screen")]
     let size = [w.round() as i32, h.round() as i32];
-    let state = if full {
-        ToplevelState::Fullscreen
-    } else {
-        ToplevelState::Tiled
-    };
     [
         move_to(surface.into(), x, y),
         Command::Configure {
             surface: surface.into(),
             size: Some(size),
-            states: vec![state],
+            states,
         },
     ]
 }

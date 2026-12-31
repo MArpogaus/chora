@@ -391,6 +391,55 @@ fn a_hidden_column_takes_the_keys_from_its_doors() {
     assert!(mc.door_start.is_none(), "no door opens");
 }
 
+/// Settings and a full key list that go with their column kept every key:
+/// what the person typed went to nobody and changed settings out of sight.
+#[test]
+fn a_hidden_column_takes_the_sheets_along() {
+    let core = FakeCore::start().selecting();
+    let mut mc = testing::mc_on(&core, "hidden-sheets", [1280, 800]);
+    mc.show("agenda", true).unwrap();
+    mc.windows.insert("agenda".into(), "s1".into());
+    let open: [fn(&mut Mc); 2] = [
+        |mc| mc.rows_toggle().unwrap(),
+        |mc| {
+            let Ok(()) = mc.keys();
+        },
+    ];
+    let shut = |mc: &Mc| mc.rows.is_none() && mc.keys == List::Six;
+    for (i, open) in open.into_iter().enumerate() {
+        mc.core_focus = Some("s1".into());
+        open(&mut mc);
+        assert!(!shut(&mc) && mc.focus.surface.is_none(), "{i}: it is open");
+        mc.toggle(Region::Right, None, true).unwrap();
+        assert!(shut(&mc) && mc.column_box().is_none(), "{i}: both go");
+        assert_eq!(mc.focus.surface.as_deref(), Some("s1"), "{i}: the keys");
+        mc.core_focus = Some("s1".into());
+        open(&mut mc);
+        assert!(!shut(&mc), "{i}: it opens over a hidden column");
+        assert!(mc.column_box().is_some(), "{i}: and brings it");
+        open(&mut mc);
+        assert!(shut(&mc) && mc.column_box().is_none(), "{i}: and takes it");
+        mc.toggle(Region::Right, None, true).unwrap();
+    }
+}
+
+/// On a screen that has no room for the column no sheet opens, as it would
+/// take the keys out of sight.
+#[test]
+fn no_sheet_opens_where_the_column_has_no_room() {
+    let core = FakeCore::start().selecting();
+    let mut mc = testing::mc_on(&core, "narrow-sheets", [600, 800]);
+    mc.show("agenda", true).unwrap();
+    assert!(mc.column_box().is_none(), "no room");
+    mc.windows.insert("agenda".into(), "s1".into());
+    mc.core_focus = Some("s1".into());
+    mc.rows_toggle().unwrap();
+    assert!(mc.rows.is_none());
+    let Ok(()) = mc.keys();
+    assert_eq!(mc.keys, List::Six);
+    assert_eq!(mc.focus.surface.as_deref(), Some("s1"));
+}
+
 /// mc with the window `s1` on the page terminal and `s2` on the morning.
 /// The chat field took the keyboard on the terminal, so that a turn of the
 /// page leaves the focus of the core on `s1`.
@@ -442,4 +491,16 @@ fn give_takes_the_window_in_sight_and_never_a_hidden_one() {
         assert_eq!(to("s1"), None, "{page}: the hidden window stays");
         assert_eq!(to("s2").is_some(), want.is_some(), "{page}");
     }
+}
+
+/// A page that leaves fades out over the one that comes and still has the
+/// pointer: a turn of the wheel right after a turn of the page did nothing.
+#[test]
+fn the_wheel_right_after_a_turn_scrolls_the_page_that_comes() {
+    let (mut mc, _model) = crate::testing::mc("wheel-turn", [1280, 720]);
+    mc.show("agenda", true).unwrap();
+    mc.show("mission", true).unwrap();
+    mc.scroll_page(&crate::wheel_id("agenda"), 24.0).unwrap();
+    assert!(mc.scroll["mission"] > 0.0, "it scrolls");
+    assert!(!mc.scroll.contains_key("agenda"), "the one that left stays");
 }
