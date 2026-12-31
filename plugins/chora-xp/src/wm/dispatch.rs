@@ -221,6 +221,7 @@ impl Wm {
         self.check_launches();
         self.watch_desktop();
         let mut commands = self.watch_panel();
+        commands.extend(self.keys_without_the_host(Instant::now()));
         let clock = self.now();
         let minute = std::mem::replace(&mut self.clock, clock.clone()) != clock;
         for i in 0..self.panels.len() {
