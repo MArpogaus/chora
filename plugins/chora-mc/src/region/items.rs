@@ -453,10 +453,10 @@ impl Mc {
 
     /// The chat in a side: while it is closed a door, `Chat with a helper`
     /// and the key of the chat flush right, under a head with the state
-    /// word of the helper; while it is open the head with `Esc  Close` and
-    /// the place of the box of the host, whose header says so when no
-    /// helper is set up. While a helper asks, its card has the place of the
-    /// head and the door.
+    /// word of the helper; while it is open the head with `Esc  Close`, or
+    /// `Close` while Escape goes to a program, and the place of the box of
+    /// the host, whose header says so when no helper is set up. While a
+    /// helper asks, its card has the place of the head and the door.
     fn chat_items(&self, slot: i32, name: &str, content: &Content, region: Region) -> Vec<Item> {
         let id = format!("{}-{name}", self.region_id(region));
         let margin = self.ty("margin", None);
@@ -476,9 +476,10 @@ impl Mc {
             ..Item::text(format!("{id}-{part}"), slot, margin.props(text), false)
         };
         if open {
+            let close = ["Close", "Esc  Close"][usize::from(self.keys_named())];
             items.push(Item {
                 put: Put::End,
-                ..end("close", "Esc  Close", Some("chat:close"))
+                ..end("close", close, Some("chat:close"))
             });
             items.extend(self.notices_line(slot, &id));
             items.push(place);

@@ -144,10 +144,11 @@ impl Mc {
             ASSISTANT if event == "assistant.chat" => self.chat_drawer(&data),
             ASSISTANT if event == "assistant.chat.keyboard" => {
                 self.chat.keys = data["on"] == true;
+                self.chat.waits = self.chat.open && !self.chat.keys;
                 if self.chat.keys {
                     self.focus.lose();
                 }
-                Ok(())
+                self.sync_keys()
             }
             ASSISTANT if event == "assistant.word" => self.learn_rooms(),
             ASSISTANT if event == "assistant.ready" => {
@@ -248,6 +249,7 @@ impl Mc {
         }
         self.chat.open = open;
         self.chat.keys &= open;
+        self.chat.waits = false;
         if open {
             self.rows = None;
             self.brought = None;
@@ -297,7 +299,8 @@ impl Mc {
 
     /// A click on the page while the chat shows takes the keyboard from the
     /// field of the chat: the page holds it, so that Escape closes the chat,
-    /// as its head says (mc-67). A click on a window of mc closes the chat.
+    /// as its head says (mc-67). A click on a window of mc gives the window
+    /// the keyboard, and the head names no Escape then.
     fn keys_to_page_over_chat(&mut self, node: &str) -> Result<(), ClientError> {
         let ours = self.windows.values().chain(self.docks.values());
         let Some(name) = (self.current.clone())
@@ -399,11 +402,18 @@ impl Mc {
     /// ended to work, as when the keyboard moves between a window and its
     /// page.
     pub(crate) fn sync_keys(&mut self) -> Result<(), ClientError> {
-        let named = !self.chat.open && self.built && self.current.is_some();
-        if named && self.page_keys_work() != self.keys_plain.get() {
+        let shows = self.built && self.current.is_some();
+        if shows && self.keys_named() != self.keys_plain.get() {
             self.render()?;
         }
         Ok(())
+    }
+
+    /// Whether the column names plain keys: those of the page in the key
+    /// list, or in the place of the list Escape at the head of the chat,
+    /// which closes it from the page and from its field.
+    pub(crate) fn keys_named(&self) -> bool {
+        self.chat.open && !self.chat.waits || self.page_keys_work()
     }
 
     /// Whether the plain keys turn the page: the page of a window holds

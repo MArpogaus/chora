@@ -282,6 +282,8 @@ pub struct Chat {
     open: bool,
     /// The field of the chat has the keyboard.
     keys: bool,
+    /// The field lost the keyboard while the chat shows.
+    waits: bool,
 }
 
 /// A content alone in a region, and whether the region showed by a
@@ -490,8 +492,9 @@ struct Mc {
     /// The window of the page that gave the settings or the full key list
     /// its keyboard, and gets it back as they close.
     sheet_window: Option<String>,
-    /// Whether the key list drew the plain keys of a page the last time:
-    /// it follows who holds the keyboard on the page of a window.
+    /// Whether the key list drew the plain keys of a page the last time, or
+    /// the head of the open chat its Escape: both follow who holds the
+    /// keyboard on the page of a window.
     keys_plain: std::cell::Cell<bool>,
     /// Whether the HUD host shows the chat in the margin column.
     chat: Chat,
@@ -1862,6 +1865,7 @@ mod tests {
         mc.chat = crate::Chat {
             open: true,
             keys: true,
+            waits: false,
         };
         assert_eq!(mc.keyboard_to("agenda", None).len(), 0);
         mc.chat = crate::Chat::default();
