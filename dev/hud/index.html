@@ -1736,7 +1736,10 @@ that fails to load keeps the look and is not asked for again.
 The look then changes for the folder and the panels of the new context,
 with the cross-fade of the figure, on the output of the focused window. It
 keeps its output while the focus moves; a chat that opens takes it to the
-output <code>in_use</code> of <code>output.list</code>.
+output <code>in_use</code> of <code>output.list</code>, or on the one where the look of that
+output keeps a place for it (<code>chat.slot</code>). When the look takes its place
+<code>line.slot</code> from the output of the figure to another one, the figure goes
+along.
 The context stays as it is:</p>
 <ul>
 <li>while a question waits. The card never moves and its style never

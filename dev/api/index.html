@@ -2672,7 +2672,7 @@ node; a plugin reports such runs in the <code>texts</code> of its <code>state.ge
 </tr>
 <tr>
 <td><code>surface.requested</code></td>
-<td>surface id and <code>request</code>: <code>activate</code>, <code>close</code>, <code>fullscreen</code>, <code>unfullscreen</code>, <code>maximize</code>, <code>unmaximize</code> or <code>minimize</code>; a client or a taskbar asks, and plugins decide. <code>asked: true</code> on an <code>activate</code> says that the person stands behind it and pressed nothing since: a taskbar asks, the activation token names the last press that its client got, or it answers their last command, a click on a node or a bar or a start whose token still waits, for at most 10 s. Without <code>asked</code>, the client asks on its own, maybe while the person types elsewhere, so a look only marks the window</td>
+<td>surface id and <code>request</code>: <code>activate</code>, <code>close</code>, <code>fullscreen</code>, <code>unfullscreen</code>, <code>maximize</code>, <code>unmaximize</code> or <code>minimize</code>; a client or a taskbar asks, and plugins decide. <code>output</code> names the output that it wants for a <code>fullscreen</code>, when it names one; a plugin may use it. <code>asked: true</code> on an <code>activate</code> says that the person stands behind it and pressed nothing since: a taskbar asks, the activation token names the last press that its client got, or it answers their last command, a click on a node or a bar or a start whose token still waits, for at most 10 s. Without <code>asked</code>, the client asks on its own, maybe while the person types elsewhere, so a look only marks the window</td>
 </tr>
 <tr>
 <td><code>node.requested</code></td>

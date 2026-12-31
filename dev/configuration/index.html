@@ -786,6 +786,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#keys-that-moved" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keys that moved
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#an-old-list-of-keys" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -886,6 +897,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#more-than-one-screen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        More than one screen
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#constructs" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -956,6 +978,17 @@
     <span class="md-ellipsis">
       
         The last window
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#all-windows-at-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        All windows at once
       
     </span>
   </a>
@@ -1705,6 +1738,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#keys-that-moved" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keys that moved
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#an-old-list-of-keys" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1805,6 +1849,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#more-than-one-screen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        More than one screen
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#constructs" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1875,6 +1930,17 @@
     <span class="md-ellipsis">
       
         The last window
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#all-windows-at-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        All windows at once
       
     </span>
   </a>
@@ -2157,8 +2223,8 @@ again and switches, and it reads the file at its start, so the value
 survives a restart. The values are in the settings that every look has
 (<code>Common</code> of the kit), which a look fills from the <code>settings.yaml</code> in the
 folder of its own file; no
-look has a <code>theme</code> key of its own, and the file of a look that names
-<code>theme</code> is refused. The voice agent
+look has a <code>theme</code> key of its own, and a <code>theme</code> in the file of a look
+is ignored (<a href="#keys-that-moved">Keys that moved</a>). The voice agent
 changes it with the MCP tool <code>set_setting</code> after the person confirmed
 it (<a href="../voice/">Voice</a>). <code>choractl get [KEY]</code> prints the settings. A
 value that is no JSON is a string, and <code>null</code> unsets a setting. An edit
@@ -2215,7 +2281,7 @@ card, mc in its margin column. <code>Up</code> and <code>Down</code> choose a ro
 <code>Right</code> change it, <code>Enter</code> takes the other word or the next program or
 mutes, <code>Esc</code> or the same
 key closes them; the pointer takes a word or a place on the track of the
-volume, and in tiling the button Mute beside it. A change is saved in <code>settings.yaml</code> and every look follows at once;
+volume, and in tiling and the construct the button Mute beside it. A change is saved in <code>settings.yaml</code> and every look follows at once;
 the microphone is not in that file, which a helper can change.</p>
 <p>xp keeps the dialogs of XP: there <code>Super+comma</code> opens the Control Panel, and
 closes it. Display, Appearance, Effects has the check
@@ -2305,8 +2371,7 @@ are booleans, so <code>no</code> stays the string <code>no</code>.</p>
 <h3 id="a-broken-settings-file">A broken settings file<a class="headerlink" href="#a-broken-settings-file" title="Permanent link">&para;</a></h3>
 <p>The plugins <code>chora-tiling</code>, <code>chora-xp</code>, <code>chora-notify</code>,
 <code>chora-assistant</code>, <code>chora-mc</code> and <code>chora-construct</code> and the service
-<code>chora-voice</code> read their settings file (D62) as strict YAML too. If the file does not parse or check, for example because an
-update removed a key, the plugin does not stop. It starts with its
+<code>chora-voice</code> read their settings file (D62) as strict YAML too. If the file does not parse or check, the plugin does not stop. It starts with its
 default settings, writes the error to its log and does not change the
 file. The four looks also show a notice with the file, the line and the key,
 which stays until you click it.
@@ -2320,7 +2385,8 @@ defaults over your edits. Correct the file and call <code>settings.reload</code>
 When the reload succeeds, the plugin applies the file and saves again. A
 <code>settings.reload</code> of a broken file keeps the running settings, returns
 the error and also stops the saves until the file is correct.</p>
-<p>A save also fails while the file has an edit that no <code>settings.reload</code>
+<p>A save also fails for a file that you made read-only: the file stays, and
+a notice says it when you made the change on the screen. It also fails while the file has an edit that no <code>settings.reload</code>
 took, or one that the plugin could not apply. The change of the save
 applies, and the file keeps your edit. <code>chora-xp</code> shows a notice then. Call <code>settings.reload</code> to take the
 file as it is. Then make the change again, because it was not saved.</p>
@@ -2328,6 +2394,43 @@ file as it is. Then make the change again, because it was not saved.</p>
 <code>Super+Return</code>, does not break the file. The plugin starts without this
 binding and writes its name to the log. A change that brings another such
 key later fails.</p>
+<h3 id="keys-that-moved">Keys that moved<a class="headerlink" href="#keys-that-moved" title="Permanent link">&para;</a></h3>
+<p>A look reads past the few keys that an earlier version had, and applies
+the rest of the file. A notice names each with its new place, once for each
+version. The value does not move by itself. The old key stays in the file, also
+when the look saves, until you take it out.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Now</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>theme</code> of <code>chora-mc</code> and <code>chora-construct</code>, <code>look.theme</code> of <code>chora-tiling</code></td>
+<td><code>appearance.dark</code> in <code>settings.yaml</code>, for every look</td>
+</tr>
+<tr>
+<td><code>keys</code> of <code>chora-construct</code></td>
+<td><code>bindings</code>; the keys of the old list do not apply</td>
+</tr>
+<tr>
+<td><code>assistant</code> of <code>chora-xp</code></td>
+<td><code>enabled</code> in <code>chora-assistant.yaml</code></td>
+</tr>
+<tr>
+<td><code>effects.cube</code> of <code>chora-xp</code></td>
+<td>none; xp has no cube of its own</td>
+</tr>
+<tr>
+<td><code>voice_hud: true</code>, <code>false</code> or <code>own</code></td>
+<td>none; <code>enabled</code> in <code>chora-assistant.yaml</code> turns the helper off</td>
+</tr>
+</tbody>
+</table>
+<p>A key with a typing error still breaks the file. An empty file, or one with
+only comments, has the default settings.</p>
 <h3 id="an-old-list-of-keys">An old list of keys<a class="headerlink" href="#an-old-list-of-keys" title="Permanent link">&para;</a></h3>
 <p>A <code>bindings</code> in the settings file of a look replaces the whole list of the
 look. A file from an earlier version thus hides the keys that came later.
@@ -2562,7 +2665,8 @@ hand-over fails, the window stays and goes back to the middle of its
 output. <code>MOD+BTN_RIGHT</code> (<code>resize</code>), held on a floating window, moves the
 corner next to the pointer, up to the edge of the work area; the corner
 across from it stays. A window that tiles, or that is maximized or
-fullscreen, keeps its size.</p>
+fullscreen, keeps its size. A window in use that names an output of tiling
+for its full screen, as a player does for a second screen, goes there.</p>
 <p>The key list shows on <code>MOD+question</code> (Super and Shift with the key of the
 question mark, on every keyboard layout) and on the button <strong>Keys</strong> of the
 panel: a glass panel as wide as its longest word and 24 px more, so the
@@ -2672,7 +2776,7 @@ hides the shadows. A reload or a change of the theme rebuilds the windows
 without motion.</p>
 <p>With <code>modifier: Super</code>, no <code>Super</code> chord that no binding uses reaches a
 program: <code>chora-tiling</code> grabs <code>Super+KEY</code>, <code>Super+Shift+KEY</code> and
-<code>Super+Ctrl+KEY</code> for the letters, the digits, the punctuation, <code>F1</code> to
+<code>Super+Ctrl+KEY</code> for the letters (also <code>ö</code> and <code>é</code>), the digits, the punctuation, <code>F1</code> to
 <code>F12</code>, the navigation keys and <code>Print</code>, and swallows the ones that the
 file does not bind, so <code>Super+q</code> types no <code>q</code> in a terminal. A swallowed
 chord shows the hint "Super+Q does nothing here. Super+? shows all
@@ -2829,8 +2933,22 @@ both:</p>
 <p>By default mc claims no windows: it shows its scenes, for example as the
 source of a plugin pane beside chora-construct or chora-tiling. With
 <code>--manage-windows</code> it is a window manager: it claims the work area of its
-output, below the header and above the footer, and the core gives it the
+outputs, below the header and above the footer, and the core gives it the
 new windows there.</p>
+<p>With <code>--manage-windows</code> and without <code>--output</code>, mc fills every screen, and
+leaves one that another window manager claims. Each screen shows a page of
+its own, with its header and its footer, from the one list of pages. The
+margin column, the left side and the drawer stand on the main screen, the
+first of <code>choractl outputs</code>. A page stands on one screen: the next and the
+previous page skip those of the other screens, and a direct way to such a
+page, as a number or the overview, moves the keyboard to its screen. The keys
+act on the screen in use (<code>in_use</code> of <a href="../api/#ipc-methods"><code>output.list</code></a>): the
+one with the keyboard after a key, the one under the pointer after a click. A
+new window opens there. When a window ends and its screen then shows a page
+without a program, the keyboard goes back to the window on another screen that
+had it before. When a screen goes, its page stays in the list and
+its program runs on, and the screen shows the page again as it comes back.
+While the main screen is away, the column stands on another one.</p>
 <p>A scene of <code>chora-mc</code> is not a view of D35. It is a YAML file
 <code>NAME.yaml</code> in <code>$XDG_CONFIG_HOME/chora/mc/scenes/</code>: a grid of panels, each
 with a title and lines, or one app (a shell command, or a content of kind <code>app</code>) whose window
@@ -2924,11 +3042,11 @@ gets or loses the keyboard, each change in its order, also a loss and a return t
 <tbody>
 <tr>
 <td><code>scene.show</code></td>
-<td><code>name</code>; the scene fades in, the old one fades out</td>
+<td><code>name</code>, and optional <code>output</code>, by default the screen in use; the scene fades in, the old one fades out; a scene that another screen shows stays there</td>
 </tr>
 <tr>
 <td><code>scene.list</code></td>
-<td>none; answers <code>scenes</code> in their order and <code>current</code></td>
+<td>none; answers <code>scenes</code> in their order, <code>current</code>, the one on the screen in use, and <code>screens</code>, the scene of each screen by its output</td>
 </tr>
 <tr>
 <td><code>scene.save</code></td>
@@ -3034,14 +3152,16 @@ that another window manager gives to <code>mc</code> (D55): mc claims its whole
 output, as a window manager does. <code>window.give</code> with <code>surface</code> and <code>to</code>
 hands the window of a scene to another window manager. The scene of the
 window goes with it, and the scene before shows, without the keyboard.
-<code>--output NAME</code> puts the scenes on that output instead of the first
-one, and leaves the others to other window managers.</p>
+<code>--output NAME</code> puts the scenes on that output only, and leaves the
+others to other window managers.</p>
 <p>A new window takes the keyboard. The exception is a window that an
 <code>app.open</code> call started: voice and agents make these calls, and such a
 window takes the keyboard only with a click. A binding that shows a
 scene gives the keyboard to the window of that scene, or to none. A
 click on a line of the overview does the same. When a window closes,
-the scene that shows next takes the keyboard. A click on a window or a
+the scene that shows next takes the keyboard. A link that you click in
+one program and that opens in another one, as in a browser that runs
+already, turns to the page of that window. A click on a window or a
 docked app gives it the keyboard. A toggle or a solo by key gives the
 keyboard to the docked app or back. Other methods never move the
 keyboard themselves: not <code>scene.show</code>, <code>agent.focus</code>,
@@ -3138,7 +3258,8 @@ with <code>settings.reload</code>:</p>
   the agent columns its pointer presses (see
   <a href="#injected-keys">Injected keys</a>).</li>
 <li><code>voice_hud</code>: the only value is <code>host</code>, the HUD host <code>chora-assistant</code>
-  (see above); every other value is refused.</li>
+  (see above). The old values <code>true</code>, <code>false</code> and <code>own</code> do nothing
+  (<a href="#keys-that-moved">Keys that moved</a>); every other value is refused.</li>
 <li><code>states</code>: the states of <code>agent.set</code>, each with a <code>sign</code>, a <code>color</code> of
   the theme and an optional <code>label</code> for the agents scene. The default has
   <code>idle</code> ○, <code>listening</code> ◉, <code>thinking</code> ◌, <code>working</code> ●, <code>speaking</code> ◐,
@@ -3232,7 +3353,7 @@ row of a page makes mc emit <code>mc.row.chosen {scene, panel, index}</code>.</p
 </tr>
 <tr>
 <td><code>chat</code></td>
-<td>the chat of the HUD host in a side: a door while it is closed, the head <code>Chat</code> with the state word of the first helper (<code>No helper</code> without one), <code>Esc  Close</code> and the box of the chat while it is open, and the place of the question card while a helper asks; the header of the host says <code>No helper is set up.</code> when there is none. When the host does not answer, a red notice says so. The helpers of voice go when voice ends</td>
+<td>the chat of the HUD host in a side: a door while it is closed, the head <code>Chat</code> with the state word of the first helper (<code>No helper</code> without one), <code>Esc  Close</code> and the box of the chat while it is open (<code>Close</code> alone while a program has the keyboard and gets Escape), and the place of the question card while a helper asks; the header of the host says <code>No helper is set up.</code> when there is none. When the host does not answer, a red notice says so. The helpers of voice go when voice ends</td>
 </tr>
 <tr>
 <td><code>keys</code></td>
@@ -3280,10 +3401,14 @@ those keys <code>Vol+ Vol-</code>, with the words "Volume up or down", and <code
 "Mute sound". A binding of one key without Ctrl, Alt or Super needs the grant
 <code>input.grab-any</code>, so the key list is on <code>Super+?</code>.</p>
 <p>A program that asks for the full screen, as a video or a browser on <code>F11</code>
-does, gets the whole output: the header, the footer and the column go. The
+does, gets the whole output: the header, the footer and the column go. When
+the window in use names another screen of mc, its page goes there first. The
 column comes back beside the window while the chat, a question, the settings
 or the full key list stands in it. The program ends the full screen, and so
-does a turn of the page.</p>
+does a turn of the page. A docked program fills its region.</p>
+<p>A dialog of a program gets a page of its own with the name of the program,
+and stands in the middle of it in its own size. One that is larger than the
+page fills it.</p>
 <p>The default <code>desk</code> setup: the header shows the running head left, and
 the clock right; the footer shows
 the words of the agent left and the next entry of the agenda right (the collector fills the
@@ -3450,10 +3575,19 @@ pane of a construct file and a choice in the window list come also when
 the view is full: beside the panes in the way or, with no room there,
 round the person at <code>pane_distance</code>. The camera flies into the
 pane of a window that the person opened, so that it shows at 1:1 and
-has the keyboard; the fly-out key leaves it. A dialog that the window
-with the camera in it opens takes the camera, which goes back into the
-window when the dialog closes. A program that asks for full screen fills
-the output while the camera is in it. The space lies on
+has the keyboard; the fly-out key leaves it. A dialog stands before
+the window that opened it, at the size that it chooses, also when the view
+is full. It takes the camera and the keyboard, unless the person is in
+another program, a face, a list, the view of all windows or the chat,
+and the camera goes into the window when it closes. A construct that
+starts again, as after a crash, goes back into the window that the person
+was in, without a flight. The window that
+follows the splash screen of a program that the person opened takes them
+as the splash did. A link that you click in one program and that opens in
+another one, as in a browser that runs already, takes you into the pane of
+that window. A program that asks for full screen fills
+the output while the camera is in it, <code>state.get</code> says <code>fullscreen</code>, and
+the pane has its size again when the program ends it. The space lies on
 the screen root of the output (<code>screen:NAME</code>), not under <code>root</code>, so it
 needs no camera. As the flavor, it claims the output (D55), so that new
 windows come to it also when another window manager runs beside it.</p>
@@ -3534,8 +3668,8 @@ closes. The pane goes when the window closes.
 </tr>
 <tr>
 <td><code>bindings</code></td>
-<td><code>w a s d</code>, arrows, <code>q e</code>, <code>r f</code>, <code>h</code>, <code>Return</code>, <code>Super+t</code>, <code>Super+Return</code>, <code>Super+space</code>, <code>Super+x</code>, <code>Tab</code>, <code>Alt+Tab</code>, <code>Alt+Shift+Tab</code>, <code>Super+question</code>, <code>Super+F1</code>, <code>F1</code>, <code>Super+slash</code>, <code>Super+comma</code>, <code>Super+c</code>, <code>Super+Shift+y</code>, <code>Super+Shift+n</code>, <code>Super+a</code>, <code>Super+Shift+Escape</code>, <code>Super+Shift+e</code>, <code>Super+Print</code>, <code>Print</code>, <code>Super+Shift+Print</code>, <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code>, <code>XF86AudioMute</code>, <code>XF86AudioMicMute</code>, <code>XF86MonBrightnessUp</code>, <code>XF86MonBrightnessDown</code></td>
-<td>keysym name to <code>forward</code>, <code>back</code>, <code>left</code>, <code>right</code>, <code>turn_left</code>, <code>turn_right</code>, <code>look_up</code>, <code>look_down</code>, <code>home</code>, <code>fly_in</code>, <code>windows</code>, <code>next_window</code> and <code>previous_window</code> (see <a href="#the-last-window">the last window</a>), <code>cube</code> (opens the cube of <code>cube_manager</code>), <code>cylinder</code> (puts a new cylinder two steps ahead, see <a href="../cube-modes/#cylinders">cube modes</a>), <code>labels</code> (hides the names of the panes, or shows them again) or one of the actions that every look has: <code>terminal</code>, <code>launcher</code>, <code>close</code>, <code>keys</code> (the key list), <code>chat</code> (runs <code>chora-chat</code>), <code>lock</code>, <code>power</code> (the power menu), <code>screenshot</code>, <code>screencast</code>, <code>settings</code>, <code>volume: up</code>, <code>volume: down</code>, <code>volume: mute</code>, <code>microphone</code>, <code>brightness: up</code>, or <code>brightness: down</code>, spelled as in mc; the construct does not act on <code>run</code>, <code>give</code>, <code>desk</code>, <code>cube</code> as a turn, or <code>drag</code>: such a binding is dropped with one warning that names its key, and the rest of the file loads. The names <code>help</code>, <code>volume_up</code>, <code>volume_down</code> and <code>mute</code> of earlier versions still load for one release. <code>F1</code> is bound to <code>keys</code> too: it shows the key list in the walk and while a cube stands back; in a pane or a face the construct grabs F1 only with the grant <code>input.grab-any</code>, else F1 reaches the program there, and <code>Super+?</code> or the hint <code>All keys</code> (which names the key that works) opens the list by a click. The walk keys <code>forward</code>, <code>back</code>, <code>left</code> and <code>right</code> walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in <code>Super+t</code>; with Shift, <code>Super+Shift+e</code> is tried first and then the key as the keymap shifts it, as in <code>Super+E</code>. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+? shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning</td>
+<td><code>w a s d</code>, arrows, <code>q e</code>, <code>r f</code>, <code>h</code>, <code>Return</code>, <code>Super+t</code>, <code>Super+Return</code>, <code>Super+space</code>, <code>Super+x</code>, <code>Tab</code>, <code>Alt+Tab</code>, <code>Alt+Shift+Tab</code>, <code>Super+question</code>, <code>Super+F1</code>, <code>F1</code>, <code>Super+slash</code>, <code>Super+comma</code>, <code>Super+c</code>, <code>Super+Shift+y</code>, <code>Super+Shift+n</code>, <code>Super+w</code>, <code>Super+Ctrl+j</code>, <code>Super+Ctrl+k</code>, <code>Super+o</code>, <code>Super+a</code>, <code>Super+Shift+Escape</code>, <code>Super+Shift+e</code>, <code>Super+Print</code>, <code>Print</code>, <code>Super+Shift+Print</code>, <code>XF86AudioRaiseVolume</code>, <code>XF86AudioLowerVolume</code>, <code>XF86AudioMute</code>, <code>XF86AudioMicMute</code>, <code>XF86MonBrightnessUp</code>, <code>XF86MonBrightnessDown</code></td>
+<td>keysym name to <code>forward</code>, <code>back</code>, <code>left</code>, <code>right</code>, <code>turn_left</code>, <code>turn_right</code>, <code>look_up</code>, <code>look_down</code>, <code>home</code>, <code>fly_in</code>, <code>windows</code>, <code>next_window</code> and <code>previous_window</code> (see <a href="#the-last-window">the last window</a>), <code>cube</code> (opens the cube of <code>cube_manager</code>), <code>cylinder</code> (puts a new cylinder two steps ahead, see <a href="../cube-modes/#cylinders">cube modes</a>), <code>labels</code> (hides the names of the panes, or shows them again), <code>overview</code> (see <a href="#all-windows-at-once">all windows at once</a>), <code>next_screen</code>, <code>previous_screen</code> and <code>to_next_screen</code> (see <a href="#more-than-one-screen">more than one screen</a>) or one of the actions that every look has: <code>terminal</code>, <code>launcher</code>, <code>close</code>, <code>keys</code> (the key list), <code>chat</code> (runs <code>chora-chat</code>), <code>lock</code>, <code>power</code> (the power menu), <code>screenshot</code>, <code>screencast</code>, <code>settings</code>, <code>volume: up</code>, <code>volume: down</code>, <code>volume: mute</code>, <code>microphone</code>, <code>brightness: up</code>, or <code>brightness: down</code>, spelled as in mc; the construct does not act on <code>run</code>, <code>give</code>, <code>desk</code>, <code>cube</code> as a turn, or <code>drag</code>: such a binding is dropped with one warning that names its key, and the rest of the file loads. The names <code>help</code>, <code>volume_up</code>, <code>volume_down</code> and <code>mute</code> of earlier versions still load for one release. <code>F1</code> is bound to <code>keys</code> too: it shows the key list in the walk and while a cube stands back; in a pane or a face the construct grabs F1 only with the grant <code>input.grab-any</code>, else F1 reaches the program there, and <code>Super+?</code> or the hint <code>All keys</code> (which names the key that works) opens the list by a click. The walk keys <code>forward</code>, <code>back</code>, <code>left</code> and <code>right</code> walk in pane steps of 800 logical pixels: a tap glides one step in 320 ms; a key held down speeds up over 160 ms to one step per 400 ms and stops over 160 ms after its release, without overshoot; a key held for 5 s counts as released then, so that a lost key-up cannot walk on. A key with Ctrl, Alt or Super names them first, in that order, as in <code>Super+t</code>; with Shift, <code>Super+Shift+e</code> is tried first and then the key as the keymap shifts it, as in <code>Super+E</code>. The keys that start or close something take Super, so that text typed into the space by mistake starts nothing; a typed key that does nothing shows the notice "The keys walk here. Super+? shows them all." in the HUD, at most once in 10 seconds, in German with a German locale; a key that starts or closes something without a modifier works, but the load logs a warning</td>
 </tr>
 <tr>
 <td><code>terminal</code></td>
@@ -3550,7 +3684,7 @@ closes. The pane goes when the window closes.
 <tr>
 <td><code>fly_out</code></td>
 <td><code>Alt+Escape</code></td>
-<td>the binding that flies out of a pane</td>
+<td>the binding that flies out of a pane; <code>Alt+Esc</code> is the same key</td>
 </tr>
 <tr>
 <td><code>modifier</code></td>
@@ -3585,7 +3719,7 @@ closes. The pane goes when the window closes.
 <tr>
 <td><code>voice_hud</code></td>
 <td><code>host</code></td>
-<td><code>host</code>, the only value: the HUD host <code>chora-assistant</code>, which every flavor starts, draws the voice HUD and the questions with the folder <code>plugins/chora-construct/hud</code>, and the construct claims no indicator. Every other value is refused</td>
+<td><code>host</code>, the only value: the HUD host <code>chora-assistant</code>, which every flavor starts, draws the voice HUD and the questions with the folder <code>plugins/chora-construct/hud</code>, and the construct claims no indicator. <code>true</code>, <code>false</code> and <code>own</code> of an earlier version are read past, every other value is refused</td>
 </tr>
 <tr>
 <td><code>style</code></td>
@@ -3658,6 +3792,40 @@ a window pane hands the window over:</p>
 back to its owner on such a drop. If the target refuses the window, the
 pane stays. An overlay does not hand over windows.
 <code>tests/gate-construct-windows.sh</code> checks the drops.</p>
+<h3 id="more-than-one-screen">More than one screen<a class="headerlink" href="#more-than-one-screen" title="Permanent link">&para;</a></h3>
+<p>The construct works through one camera. Its screen has the capsule, the
+hints, the key list and the windows themselves. On each other screen a
+camera rests and shows the same room from its own place, a step back from
+the start, with a live picture of every pane, face and card, and the names
+of the panes. A still room draws no frame.</p>
+<p>A click on the other screen makes it the screen in use: the bar comes
+along, and the camera of the screen that you leave stays where it stands.
+The window of a clicked picture gets the keyboard. The program does not
+get that first click, because a picture takes no input: a window is one
+node of the core and can be used in one room only. <code>Super+Ctrl+j</code> and
+<code>Super+Ctrl+k</code> go to the next and the previous screen, and <code>Super+o</code>
+takes the window in use, or the marked one, to the next screen and flies
+into it there. The core gives these keys to the construct, and the key
+list names them, only while there is a second screen.</p>
+<p>A window in full view stays in full view when you go to another screen.
+It is the window itself there, no picture: it takes the first click, the
+wheel and the keys, so you can work in a window on each screen. The room
+shows a picture in its place meanwhile. A flight into that picture takes
+the window to your screen, and the camera that was in it steps back;
+<code>Alt+Tab</code> to such a window goes to its screen. A window that filled a
+screen of another size gets the size of the screen where you enter it. A
+program that asks for full screen fills the screen that shows it.</p>
+<p>A change of the screen waits until the camera rests: a flight and a turn
+of the cube end first, and the camera steps out of a face, and out of a
+window that it entered from one. The view of all windows ends, as with its
+key. An open list closes. While you hold a pane, the space or the cube, nothing changes.</p>
+<p>A screen that another window manager claims stays with that one, also when
+it starts after the construct; the room comes to the screen when that one
+goes. When a screen goes, its camera keeps its place until the screen
+comes back. When it is the screen that the construct works on, the camera
+of the person moves to another one with all that it shows, and the window
+that was in full view there stands in the room again. A construct that
+starts again works on the screen that it had in use. An overlay takes one screen and leaves the others alone.</p>
 <h3 id="constructs">Constructs<a class="headerlink" href="#constructs" title="Permanent link">&para;</a></h3>
 <p>A construct is a file <code>~/.config/chora/constructs/NAME.yaml</code> with the
 start pose of the camera, the leash radius R and the panes. A pane has a
@@ -3737,7 +3905,7 @@ windows of the other flavor.</p>
 </tr>
 <tr>
 <td><code>construct.list</code></td>
-<td>none; answers <code>constructs</code>, the <code>current</code> one, <code>overlay</code>, <code>shown</code>, the <code>camera</code> pose (<code>x</code>, <code>z</code>, <code>yaw</code>, <code>pitch</code>), the <code>panes</code> with <code>name</code>, <code>kind</code>, content, <code>at</code>, <code>yaw</code> and <code>size</code>, the <code>cylinders</code>, and the panes that still wait</td>
+<td>none; answers <code>constructs</code>, the <code>current</code> one, <code>overlay</code>, <code>shown</code>, the <code>camera</code> pose (<code>x</code>, <code>z</code>, <code>yaw</code>, <code>pitch</code>, and <code>y</code>, its height over the walk, while it sees <a href="#all-windows-at-once">all windows at once</a>), the <code>panes</code> with <code>name</code>, <code>kind</code>, content, <code>at</code>, <code>yaw</code> and <code>size</code>, the <code>cylinders</code>, and the panes that still wait</td>
 </tr>
 <tr>
 <td><code>construct.leave</code></td>
@@ -3789,7 +3957,7 @@ windows of the other flavor.</p>
 </tr>
 <tr>
 <td><code>view.step_in</code></td>
-<td>none; steps into the front face, into use mode: the camera goes back to where the face shows at 1:1, the face takes the pointer, and the chip <code>STEP BACK</code> shows with its key. When the person steps in, by <code>Return</code>, a click or a chip, the window that had the keyboard before the person stepped back gets it again, if its face is at the front again; the method moves no keyboard. Answers the <code>mode</code>. Refused without a cube</td>
+<td>none; steps into the front face, into use mode: the camera goes back to where the face shows at 1:1, the face takes the pointer, and the chip <code>STEP BACK</code> shows with its key. When the person steps in, by <code>Return</code>, a click or a chip, the window that had the keyboard before the person stepped back gets it again, if its face is at the front again, else the look of the face takes it at the end of the flight; the method moves no keyboard. Answers the <code>mode</code>. Refused without a cube</td>
 </tr>
 <tr>
 <td><code>geometry.spawn</code></td>
@@ -3915,7 +4083,8 @@ in the lifted glass, so a click always finds the way out and the key
 list (co-42, co-76);
 stood back from a cube, <code>Ctrl Alt ← Turn left</code>, <code>Return Step in</code> and
 <code>Turn right Ctrl Alt →</code>, whose hints are the chips of the cube, and
-<code>Esc Close</code>. The
+<code>Esc Close</code>; and while all windows show at once, <code>Return Fly in</code>,
+<code>Tab Next window</code>, <code>Esc Back</code> and <code>Super F1 All keys</code>. The
 keys of the hints are those of the settings. A click on a hint
 does its act: the capsule lets a click through, and the node of each
 hint takes it. The hints hide while the window list or the help shows, a
@@ -3982,9 +4151,9 @@ opens, and the launcher and the power menu show beside an open chat and
 beside the column of mc. A script or program that does not start gives a notice.</p>
 <p>Each key has a door that a click works. One glass capsule in the top
 left corner, 32 from the edges, shows the clock (<code>HH:MM</code>, local time,
-drawn again each minute) and the words <code>Programs</code>, <code>Keys</code>,
+drawn again each minute) and the words <code>Programs</code>, <code>All windows</code>, <code>Keys</code>,
 <code>Lock</code>, <code>Power</code>, <code>Screenshot</code>, <code>Volume 50%</code> and <code>Helper</code>, in German
-<code>Programme</code>, <code>Tasten</code>, <code>Sperren</code>, <code>Ausschalten</code>, <code>Bildschirmfoto</code>,
+<code>Programme</code>, <code>Alle Fenster</code>, <code>Tasten</code>, <code>Sperren</code>, <code>Ausschalten</code>, <code>Bildschirmfoto</code>,
 <code>Lautstärke 50%</code> and <code>Helfer</code>. The words are plain text without button chrome; the pointer over a
 word shows the hover fill. A click does what the key does, and a click
 on the volume word opens the settings with the row of the sound marked.
@@ -4008,6 +4177,20 @@ window manager of the face, through its method <code>switch</code>.</p>
 <p>The window list (<code>Tab</code>) marks the window before the last one, so <code>Tab</code>
 and <code>Return</code> go back too. A letter typed while the camera still flies
 to a window walks nowhere.</p>
+<h3 id="all-windows-at-once">All windows at once<a class="headerlink" href="#all-windows-at-once" title="Permanent link">&para;</a></h3>
+<p><code>Super+w</code> and the word <code>All windows</code> in the top left corner show every
+window, the cube and the cylinders at once: the camera steps back, rises
+and looks down as far as it takes, and turns only when that hides fewer
+windows. The room does not move. Each window has its name under it, larger
+than on the walk and also while the names are hidden.</p>
+<p><code>Tab</code> and the arrows mark the next window, and <code>Return</code> flies into the
+marked one. A click on a window flies into it, and one on a face of the
+cube steps into that face. <code>Escape</code>, <code>Super+w</code> or <code>All windows</code> go back to
+where the person was: the place in the walk, the window with its keyboard,
+or the face. The step out of a window that was chosen here goes to that
+place too. The keys of the walk do nothing here. A window that shows its
+back to the camera shows mirrored, since a window never turns on its own.
+A window that found no room has no pane and shows only in the window list.</p>
 <h3 id="the-pane-label">The pane label<a class="headerlink" href="#the-pane-label" title="Permanent link">&para;</a></h3>
 <p>The pane label is the title of the window of the pane. While the title
 is empty or only names the program, as <code>foot</code> does, the terminal that
@@ -4720,7 +4903,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   session without the variable finds it. The launcher lists the entries of
   <code>applications/</code> of the flavor and of the shared folder too: <strong>Chat with a
   helper</strong>, <strong>Screenshot</strong>, <strong>Screenshot of an
-  area</strong>, <strong>Light theme</strong>, <strong>Dark theme</strong>, <strong>System theme</strong> and <strong>Move window to the xp desktop</strong> (also the media center and the construct desktop; <code>give.sh</code> hands the focused window over like <code>Super+Alt+2</code> to <code>4</code>, with a notice when it cannot) are the way for the mouse. <code>chora-tiling --launch fuzzel</code> without arguments gives fuzzel the list itself, as rows of <code>fuzzel --dmenu</code>: the row <strong>Chat with a helper</strong> first (Enter on the preselected row opens the chat, and Escape closes it), then the installed programs, sorted by name, then the rows of the flavor (the theme rows, <strong>Settings</strong>, which shows the settings as <code>MOD+s</code> does, and the rows that move a window), so that the nine rows that fuzzel shows always hold the helper, and no Enter takes a screenshot or changes the theme. An entry whose program is not installed is no row. Text that matches no row finds programs by their keywords, their generic name or their command. Text whose first word is an installed program runs as a command. After any other text the list shows again under the row <code>Nothing found for "TEXT"</code>. The theme rows are launcher rows of every look (the shared folder, so the launchers of construct and mc list them too): they set <code>appearance.dark</code> to <code>false</code>, <code>true</code> or <code>null</code> with <code>choractl set</code> and apply it at once; <code>null</code>, the default, lets each look keep its own theme (tiling follows the colour scheme of the system). The terminal is JetBrains Mono at 10.5 pt with 16 px of
+  area</strong>, <strong>Light theme</strong>, <strong>Dark theme</strong>, <strong>System theme</strong> and <strong>Move window to the xp desktop</strong> (also the media center and the construct desktop; <code>give.sh</code> hands the focused window over like <code>Super+Alt+2</code> to <code>4</code>, with a notice when it cannot) are the way for the mouse. <code>chora-tiling --launch fuzzel</code> without arguments gives fuzzel the list itself, as rows of <code>fuzzel --dmenu</code>: the row <strong>Chat with a helper</strong> first (Enter on the preselected row opens the chat, and Escape closes it), then the installed programs, sorted by name, then the rows of the flavor (the theme rows, <strong>Settings</strong>, which shows the settings as <code>MOD+s</code> does, and the rows that move a window), so that the nine rows that fuzzel shows always hold the helper (the number at the right of its prompt, <code>--counter</code> of fuzzel, counts what matches and all rows, <code>19/19</code>; the wheel and Page Down show the next nine), and no Enter takes a screenshot or changes the theme. An entry whose program is not installed is no row. Text that matches no row finds programs by their keywords, their generic name or their command. Text whose first word is an installed program runs as a command. After any other text the list shows again under the row <code>Nothing found for "TEXT"</code>. The theme rows are launcher rows of every look (the shared folder, so the launchers of construct and mc list them too): they set <code>appearance.dark</code> to <code>false</code>, <code>true</code> or <code>null</code> with <code>choractl set</code> and apply it at once; <code>null</code>, the default, lets each look keep its own theme (tiling follows the colour scheme of the system). The terminal is JetBrains Mono at 10.5 pt with 16 px of
   padding, so no text touches the rounded corner. <code>MOD+a</code> starts <code>chora-chat</code>, which opens the chat
   with a helper.</li>
 <li><strong>The power menu and screenshots</strong>: <code>MOD+Shift+e</code> and the power icon of
@@ -4777,10 +4960,13 @@ profile mobile {
 }
 </code></pre></div>
 <p>A copy of the directory in <code>~/.config/chora/flavors/tiling/</code> replaces it,
-also the configuration of waybar. The scripts of the folder <code>shared</code> still come from
-the package. <code>systemctl --user edit UNIT</code> changes a
-single unit. A user who enabled <code>waybar.service</code> of the waybar package
-gets a second panel; <code>systemctl --user disable waybar.service</code> ends it.</p>
+also the configuration of waybar. The scripts of the folder <code>shared</code> still
+come from the package. A copy does not follow an update: one of 0.9.0-rc.3
+starts its old bar and no <code>chora-notify</code> and no <code>chora-assistant</code>. Compare
+it with the package after an update, or move it away. <code>systemctl --user edit
+UNIT</code> changes a single unit. A user who enabled <code>waybar.service</code> of the
+waybar package gets a second panel; <code>systemctl --user disable
+waybar.service</code> ends it.</p>
 <h3 id="the-xp-flavor">The XP flavor<a class="headerlink" href="#the-xp-flavor" title="Permanent link">&para;</a></h3>
 <p>The XP flavor is the showroom (D39): a stacking desktop in
 the style of Windows XP and one of the four looks of the daily driver
@@ -5433,7 +5619,7 @@ caller on a client socket needs <code>methods.privileged</code> besides
 <tr>
 <td><code>restore</code>, <code>activate</code></td>
 <td><code>surface</code></td>
-<td>a click on the task button: the window comes back, is raised and focused, and its desktop shows</td>
+<td>a click on the task button: the window comes back, is raised and focused, and its desktop shows; <code>activate</code> without <code>surface</code> gives the keyboard to the topmost window, or to the desktop without one, as the construct asks when the person steps into a face</td>
 </tr>
 <tr>
 <td><code>restart</code></td>
@@ -5596,11 +5782,9 @@ that the file leaves out takes its default:</p>
 </tr>
 </tbody>
 </table>
-<p>Migration: a <code>chora-xp.yaml</code> from before the split has the key <code>assistant</code>,
-which <code>chora-xp</code> now rejects as an unknown key, so that it starts with the
-default settings and logs the error with a hint. Move <code>assistant.enabled</code> to
-<code>chora-assistant.yaml</code> as <code>enabled</code>, and remove the key <code>assistant</code> from
-<code>chora-xp.yaml</code>. Then <code>settings.reload</code> or a restart applies the file.</p>
+<p>A <code>chora-xp.yaml</code> from before the split has the key <code>assistant</code>, which
+<code>chora-xp</code> reads past (see <a href="#keys-that-moved">Keys that moved</a>). Write
+<code>assistant.enabled</code> to <code>chora-assistant.yaml</code> as <code>enabled</code>.</p>
 <p><code>settings.set</code> merges its object into the settings (see
 <a href="../api/#plugin-methods">API</a>), so a change of the wallpaper names only
 what changes:</p>

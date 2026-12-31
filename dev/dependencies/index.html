@@ -1574,7 +1574,9 @@ says how to mark copied code.</p>
 <li><strong>Base:</strong> <code>xdg-shell</code>, <code>xdg-decoration</code>, <code>xdg-foreign</code> (the dialog of the
   desktop portal over the window that asks), <code>viewporter</code>, <code>fractional-scale</code>,
   <code>linux-dmabuf</code>, <code>presentation-time</code>, <code>xdg-output</code>, <code>cursor-shape</code>, data
-  device, <code>primary-selection</code>.</li>
+  device, <code>primary-selection</code>. A toplevel with a min size above its max
+  size is an error in <code>xdg-shell</code>; chora takes both as they come and ends
+  no program for it.</li>
 <li><strong>Clipboard tools:</strong> <code>ext-data-control</code> and <code>wlr-data-control</code>, for
   <code>wl-copy</code>, <code>wl-paste</code> and a clipboard history. The version of
   wl-clipboard in Fedora 43 knows only the second.</li>
