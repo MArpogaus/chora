@@ -23,8 +23,8 @@
 5. By hand: close the lid (alone; docked; at login), pull the monitor with the lid closed, suspend on one monitor and resume on another, `Ctrl+Alt+F3` and
    back (no stuck key), do the windows return after the dock, `loginctl lock-session`, the microphone and brightness keys, "Open" in a program.
 
-Start with **tiling**: it has the shared window code and the most rounds of users behind it. Leave the voice agent off unless the note says that its
-repair for the locked screen is on `dev`.
+Start with **tiling**: it has the shared window code and the most rounds of users behind it. The voice agent does nothing at a locked screen since group 12
+(tried with a real swaylock, orders before, during and after the lock).
 
 ## What will annoy first
 - The program list: after the wheel a click can start another program (fuzzel 1.14 of Fedora 44). Type a part of the name, or install fuzzel 1.15.1
