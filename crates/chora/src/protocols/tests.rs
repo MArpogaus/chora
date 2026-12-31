@@ -293,4 +293,9 @@ fn nobody_asks_for_a_window_behind_the_lock() {
     let mut locker = Wayland::connect(&mut typing.core);
     let _lock = locker.lock(&mut typing.core);
     assert!(!typing.asked(&token));
+    locker.activates_the_newest(&mut typing.core);
+    let events = typing.wm.events_now(&mut typing.core);
+    let last = events.last().expect("the request of a taskbar");
+    assert_eq!(last["params"]["request"], "activate");
+    assert_ne!(last["params"]["asked"], true, "{last}");
 }
