@@ -2,7 +2,10 @@
 //! own, and stands in the middle of it in the size that its client chose. A
 //! dialog that is larger than the page fills it, as every program does.
 
-use chora_scene::{Command, PropsUpdate, ToplevelState, ipc::ClientError};
+use chora_scene::{
+    Command, PropsUpdate, ToplevelState,
+    ipc::{ClientError, RpcError},
+};
 
 use crate::{Mc, translate};
 
@@ -18,14 +21,45 @@ impl Mc {
     /// that opened it, also through a dialog in between; else the page
     /// itself.
     pub(crate) fn program_of<'a>(&'a self, page: &'a str) -> &'a str {
+        self.openers(page).last().unwrap_or(page)
+    }
+
+    /// A page, and for a dialog the page of the window that opened it, and
+    /// so on.
+    fn openers<'a>(&'a self, page: &'a str) -> impl Iterator<Item = &'a str> {
         let parent = |page: &str| {
             let surface = (self.windows.get(page)).filter(|_| self.transient.contains(page))?;
             let parent = self.dialogs.get(surface)?;
             let found = self.windows.iter().find(|(_, s)| *s == parent)?;
             Some(found.0.as_str())
         };
-        let steps = std::iter::successors(Some(page), |page| parent(page));
-        steps.take(self.dialogs.len() + 1).last().unwrap_or(page)
+        let steps = std::iter::successors(Some(page), move |page| parent(page));
+        steps.take(self.dialogs.len() + 1)
+    }
+
+    /// The person goes to a page. A window with a dialog of its own takes no
+    /// words while that blocks it, and the core does not tell which do: who
+    /// comes from elsewhere comes to its last dialog, as if they had never
+    /// gone. Who turns from the dialog to its window wants the window: it
+    /// shows, also when they come back later. A dialog that another screen
+    /// shows is in sight and stays there.
+    pub(crate) fn go_to(&mut self, page: &str) -> Result<(), RpcError> {
+        let from = self.current.clone().unwrap_or_default();
+        if from != page && self.openers(&from).any(|opener| opener == page) {
+            self.behind.extend(self.windows.get(&from).cloned());
+        }
+        let dialog = if self.program_of(&from) == self.program_of(page) {
+            None
+        } else {
+            self.order().into_iter().rfind(|dialog| {
+                let surface = self.windows.get(dialog);
+                dialog != page
+                    && self.openers(dialog).any(|opener| opener == page)
+                    && surface.is_some_and(|s| !self.behind.contains(s))
+                    && self.screen_of(dialog).is_none()
+            })
+        };
+        self.show(dialog.as_deref().unwrap_or(page), true)
     }
 
     /// Whether a window is a dialog that stands in the middle of its page.

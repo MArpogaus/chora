@@ -1043,7 +1043,9 @@ does a turn of the page. A docked program fills its region.
 A dialog of a program gets a page of its own with the name and the number
 of the program, directly behind the page of the program, and stands in the
 middle of it in its own size. One that is larger than the page fills it.
-When it closes, the program shows again.
+When it closes, the program shows again. A dialog can block its program, so
+who goes to the page of a program from another page comes to its last dialog.
+Who turned from that dialog to the program comes to the program from then on.
 
 The default `desk` setup: the header shows the running head left, and
 the clock right; the footer shows

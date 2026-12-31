@@ -240,7 +240,7 @@ impl Mc {
         };
         if scene == crate::manage::OVERVIEW {
             if let Some(target) = self.order().get(index).cloned()
-                && let Err(err) = self.show(&target, true)
+                && let Err(err) = self.go_to(&target)
             {
                 chora_kit::runtime::report(
                     crate::NAME,

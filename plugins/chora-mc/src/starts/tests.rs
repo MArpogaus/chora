@@ -4,12 +4,12 @@ use std::time::{Duration, Instant};
 
 use chora_kit::{
     runtime::Plugin as _,
-    testing::{FakeCore, created, created_asked, focus_changed, surface},
+    testing::{FakeCore, created, created_asked, created_child, focus_changed, surface},
 };
 use chora_scene::{Event, SurfaceRequest};
 use serde_json::json;
 
-use crate::{Mc, testing};
+use crate::{Mc, config::Look, testing};
 
 /// mc with a letter that has the keyboard, and a program with the token
 /// `t1` that the list started `ago` seconds ago.
@@ -165,4 +165,52 @@ fn a_late_window_that_asks_for_more_still_waits() {
         assert_eq!(mc.current, letter, "{tag}");
         assert!(!has_keys(&core, "slow"), "{tag}");
     }
+}
+
+/// The window that the person sees.
+fn sees(mc: &Mc) -> String {
+    let page = mc.current.as_ref().unwrap();
+    mc.windows.get(page).cloned().unwrap_or_default()
+}
+
+/// A letter program that came late, with the box that blocks its letter.
+fn blocked(tag: &str) -> (Mc, FakeCore) {
+    let (mut mc, core) = typing(tag, 12);
+    core.answer_call("notify", chora_kit::notice::SHOW, json!({"id": 4}));
+    mc.event(created("slow", None)).unwrap();
+    surface(&core.model(), "box");
+    mc.event(created_child("box", "slow")).unwrap();
+    assert_eq!(sees(&mc), "letter", "both wait");
+    (mc, core)
+}
+
+/// The person went to the letter that had come late, clicked and typed, and
+/// nothing appeared: its welcome box, on the page behind, blocked it. They
+/// come to the box, as if they had waited, and its end leads to the letter.
+#[test]
+fn a_person_comes_to_the_box_that_blocks_the_window() {
+    let (mut mc, core) = blocked("lead-close");
+    mc.turn(Look::NextScene);
+    assert_eq!(sees(&mc), "box");
+    assert!(has_keys(&core, "box"));
+    let surface = "box".into();
+    mc.event(Event::SurfaceDestroyed { surface }).unwrap();
+    assert_eq!(sees(&mc), "slow");
+    assert!(has_keys(&core, "slow"));
+}
+
+/// Who turns from the box to its letter wants the letter, as with a box to
+/// find words that stays open: it shows, now and when they come back.
+#[test]
+fn a_person_who_turned_from_the_box_to_its_window_stays_there() {
+    let (mut mc, _core) = blocked("lead-left");
+    let mut turns = |look, want: &str| {
+        mc.turn(look);
+        assert_eq!(sees(&mc), want);
+    };
+    turns(Look::NextScene, "box");
+    turns(Look::PreviousScene, "slow");
+    turns(Look::PreviousScene, "letter");
+    turns(Look::NextScene, "slow");
+    turns(Look::NextScene, "box");
 }

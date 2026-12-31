@@ -400,6 +400,7 @@ impl Mc {
         self.sizes.remove(surface);
         self.back_to_the_program(surface);
         self.dialogs.remove(surface);
+        self.behind.remove(surface);
         self.large.remove(surface);
         self.app_ids.remove(surface);
         if self.fitting.remove(surface).is_some() {

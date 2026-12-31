@@ -102,7 +102,7 @@ impl Mc {
                 return;
             }
         };
-        if let Err(err) = self.show(&next, true) {
+        if let Err(err) = self.go_to(&next) {
             crate::log::log_warn!("{next}: {}", err.message);
         }
     }
