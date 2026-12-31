@@ -343,10 +343,15 @@ fn unique(base: &str, taken: impl Fn(&str) -> bool) -> String {
         .unwrap_or_default()
 }
 
+/// The node of the pane of the window `surface`.
+fn window_pane(surface: &str) -> String {
+    format!("construct-pane-{surface}")
+}
+
 impl Pane {
     fn node(&self) -> String {
         match &self.content {
-            Content::Window { .. } => format!("construct-pane-{}", self.source),
+            Content::Window { .. } => window_pane(&self.source),
             Content::Plugin { .. } => format!("construct-plugin-{}", self.name),
             Content::Manager { manager } => format!("construct-manager-{manager}"),
             Content::Note { .. } => format!("construct-note-{}", self.name),

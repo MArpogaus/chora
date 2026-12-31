@@ -499,7 +499,9 @@ pub(crate) mod tests {
             node("s3", None, Some("xp")),
             node("s4", Some("xp"), None),
         ];
-        construct.adopt_free(nodes, None).unwrap();
+        construct
+            .adopt_free(nodes, &crate::scene::Before::default())
+            .unwrap();
         let driven = Driven(&mut construct);
         assert!(driven.has("s1"));
         assert!(driven.has("s2"));
@@ -537,6 +539,49 @@ pub(crate) mod tests {
             assert_eq!(again.inside().as_deref(), expected, "left: {left}");
             assert_eq!(again.panes.len(), 2);
         }
+    }
+
+    /// G6: six windows stood round the person, who had put one aside and
+    /// walked away from where they began. A construct that starts again has every window
+    /// where it stood, and the person too.
+    #[test]
+    fn a_restart_leaves_every_window_and_the_person_where_they_were() {
+        let core = FakeCore::start().selecting();
+        core.outputs(serde_json::json!([output("test")]));
+        let mut construct = flavor(&core, "same-places");
+        for id in ["s1", "s2", "s3", "s4", "s5", "s6"] {
+            surface(&core.model(), id);
+            construct.event(created(id, None)).unwrap();
+        }
+        construct.pose = crate::Pose {
+            x: 300.0,
+            z: -200.0,
+            yaw: 0.4,
+            ..crate::Pose::default()
+        };
+        (construct.panes[2].at, construct.panes[2].yaw) = ([900.0, 2600.0], 1.2);
+        let mut again = flavor(&core, "same-places-again");
+        construct.build().unwrap();
+        again.start().unwrap();
+        assert_eq!(again.panes.len(), 6);
+        let near = |a: f64, b: f64| (a - b).abs() < 1e-6;
+        for was in &construct.panes {
+            let source = &was.source;
+            let now = (again.panes.iter()).find(|p| p.source == *source).unwrap();
+            assert!(
+                near(was.at[0], now.at[0]) && near(was.at[1], now.at[1]) && near(was.yaw, now.yaw),
+                "{source}: {:?} {} is {:?} {}",
+                was.at,
+                was.yaw,
+                now.at,
+                now.yaw
+            );
+        }
+        let (was, now) = (construct.pose, again.pose);
+        assert!(
+            near(was.x, now.x) && near(was.z, now.z) && near(was.yaw, now.yaw),
+            "{was:?} is {now:?}"
+        );
     }
 
     /// A file that the person opened in the file manager came aside, out of
