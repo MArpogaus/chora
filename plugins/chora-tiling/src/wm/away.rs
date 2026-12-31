@@ -220,16 +220,18 @@ impl Wm {
         }
     }
 
-    /// Puts the dialogs that `parent` opened on another output beside it, if
-    /// it shows; their names.
+    /// Puts the dialogs that `parent` opened on another output since one went
+    /// beside it, if it shows; their names.
     fn bring_dialogs(&mut self, parent: &str) -> Vec<String> {
+        let before = self.desk.as_ref().map(|desk| desk.raised.clone());
+        let before = before.unwrap_or_default();
         let shown = self.window(parent).filter(|w| self.shows(w));
         let Some((output, tags)) = shown.map(|w| (w.output.clone(), w.tags)) else {
             return Vec::new();
         };
         let dialogs = self.windows.iter_mut();
         let left = dialogs.filter(|w| {
-            let away = w.floating && w.away.is_none() && w.output != output;
+            let away = w.floating && w.output != output && !before.contains(&w.id);
             away && w.parent.as_deref() == Some(parent)
         });
         left.map(|w| {
