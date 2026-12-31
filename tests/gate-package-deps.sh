@@ -5,6 +5,8 @@
 # of chora-mc is in the packages, and the one of Fedora pulls in 330 MB. No
 # file manager and no text editor comes with it either: that choice is the
 # one of the person, and docs/install.md lists what to install by hand.
+# The release of an RPM grows with each commit, so that dnf takes a newer
+# build of the same version as an update.
 # The Arch package requires what the tiling look has no bar or no terminal
 # without, and the libdisplay-info that the crate builds with; pacman
 # installs no optional program, so docs/install.md names each of them.
@@ -65,6 +67,33 @@ if grep -qiE "mousepad|thunar|nautilus|gedit" <<<"$requires$recommends$(cat dist
     echo "FAIL a package chooses a file manager or a text editor"
     failed=1
 fi
+grown_release() {
+    local work want
+    work=$(mktemp -d "${TMPDIR:-/tmp}/package-release.XXXXXX")
+    mkdir -p "$work/bin" "$work/tree/services/voice/systemd"
+    printf '#!/bin/sh\necho .fc44\n' >"$work/bin/rpm"
+    # shellcheck disable=SC2016
+    printf '#!/bin/sh\n[ "$1" = build ] || { echo "$*" >"$OUT/said"; touch "$OUT/chora.rpm"; }\n' >"$work/bin/cargo"
+    chmod +x "$work/bin/rpm" "$work/bin/cargo"
+    cp Cargo.toml dist/build-rpm.sh "$work/tree/"
+    cp services/voice/systemd/chora-voice.service "$work/tree/services/voice/systemd/"
+    (
+        cd "$work/tree" && git init -q . && git add . &&
+            for text in one two; do
+                git -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m "$text" || exit 1
+            done
+        OUT=$work PATH="$work/bin:$PATH" ./build-rpm.sh "$work"
+    ) >/dev/null 2>&1
+    want="1.2.g$(git -C "$work/tree" rev-parse --short HEAD).fc44"
+    if grep -qF "release = \"$want\"" "$work/said"; then
+        echo "ok   dist/build-rpm.sh: the release has the number of commits"
+    else
+        echo "FAIL dist/build-rpm.sh: the release is not $want: $(cat "$work/said")"
+        failed=1
+    fi
+    rm -rf "$work"
+}
+[ -n "$rpm_file" ] || grown_release
 
 depends=$(grep '^depends=' dist/arch/PKGBUILD)
 optdepends=$(sed -n '/^optdepends=(/,/^)/p' dist/arch/PKGBUILD)
