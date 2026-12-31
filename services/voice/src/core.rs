@@ -94,6 +94,11 @@ pub enum Reply {
         at: Instant,
         len: Duration,
     },
+    /// A sentence without sound, for the screen from `at` on.
+    Unsaid {
+        text: String,
+        at: Instant,
+    },
     /// The reply ended, also its sound.
     Done(String),
     /// The TTS failed for a sentence.
@@ -208,6 +213,13 @@ pub enum Effect {
         at: Instant,
         len: Duration,
     },
+    /// A sentence for the HUD that nobody hears: it stands from `at` for
+    /// `len`, to be read.
+    Read {
+        text: String,
+        at: Instant,
+        len: Duration,
+    },
     /// A question waits: its spoken prompt and the full command or
     /// value, for the screen (`voice.confirm`); `physical` when only a
     /// key of `confirm_keys` answers it.
@@ -272,6 +284,15 @@ const BUTTON_DELAY: Duration = Duration::from_millis(400);
 
 /// How long the HUD shows a heard text.
 const HEARD_LEN: Duration = Duration::from_secs(3);
+/// The time to read a sentence that has no sound: at least `READ_LEN`, and
+/// `READ_CHAR` for each character, about the pace of speech.
+const READ_LEN: Duration = Duration::from_millis(1500);
+const READ_CHAR: Duration = Duration::from_millis(60);
+
+fn reading(text: &str) -> Duration {
+    let chars = u32::try_from(text.chars().count()).unwrap_or(u32::MAX);
+    READ_CHAR.saturating_mul(chars).max(READ_LEN)
+}
 
 /// Words that played within this time count for the echo filter.
 const ECHO_MEMORY: Duration = Duration::from_secs(3);
@@ -338,6 +359,8 @@ pub struct Core {
     /// When the played sound of the reply ends; none before its first
     /// sound.
     sound_end: Option<Instant>,
+    /// When the person has read the sentences without sound.
+    read_until: Option<Instant>,
     /// The sentences that played, with the end of their sound.
     said: VecDeque<(Instant, String)>,
     /// The words of the reply that played.
@@ -441,6 +464,7 @@ impl Core {
             paused: false,
             levels: VecDeque::new(),
             sound_end: None,
+            read_until: None,
             said: VecDeque::new(),
             played: String::new(),
             queue: Vec::new(),
@@ -864,6 +888,7 @@ impl Core {
         self.paused = false;
         self.queue.clear();
         self.sound_end = None;
+        self.read_until = None;
         std::iter::once(Effect::Stop(std::mem::take(&mut self.played)))
             .chain(earcon.and_then(|e| self.earcon(e)))
             .collect()
@@ -929,6 +954,14 @@ impl Core {
                 .is_some_and(|(from, onset)| onset >= from)
     }
 
+    /// A sentence without sound stands after the one before it was read.
+    fn unsaid(&mut self, text: String, at: Instant) -> Effect {
+        let at = self.read_until.map_or(at, |until| until.max(at));
+        let len = reading(&text);
+        self.read_until = Some(at + len);
+        Effect::Read { text, at, len }
+    }
+
     /// A late event of a stopped reply; a dropped confirmation is a no.
     fn reply(&mut self, reply: u64, event: Reply) -> Vec<Effect> {
         if self.asking != Some(reply) {
@@ -977,6 +1010,7 @@ impl Core {
                 self.played.push(' ');
                 return vec![Effect::Say { text, at, len }];
             }
+            Reply::Unsaid { text, at } => return vec![self.unsaid(text, at)],
             Reply::Done(text) => {
                 self.last_reply = text;
                 self.asking = None;
@@ -1296,6 +1330,32 @@ mod tests {
             core.record()["coder"],
             json!({"name": "coder", "state": "working", "task": "Baue es.", "said": "Edit a.rs"})
         );
+    }
+
+    /// The sentences without sound stand one after the other, each as long
+    /// as it takes to read, and new words of the person end them.
+    #[test]
+    fn sentences_without_sound_are_shown_one_after_the_other() {
+        let mut core = asking();
+        let at = Instant::now();
+        let mut shown = |text: &str| {
+            let text = text.to_owned();
+            let effects = core.handle(Input::Reply(1, Reply::Unsaid { text, at }));
+            match &effects[..] {
+                [Effect::Read { at, len, .. }] => (*at, *len),
+                _ => panic!("{effects:?}"),
+            }
+        };
+        let first = shown("Gut.");
+        let second = shown("I put the notes to the left of the terminal, as you asked.");
+        assert_eq!(first.0, at);
+        assert_eq!(second.0, first.0 + first.1);
+        assert!(second.1 > first.1, "a long sentence takes longer to read");
+        core.handle(Input::Reply(1, Reply::Done("Gut.".into())));
+        say(&mut core, "weiter");
+        let text = "Ja.".to_owned();
+        let effects = core.handle(Input::Reply(2, Reply::Unsaid { text, at }));
+        assert!(matches!(&effects[..], [Effect::Read { at: from, .. }] if *from == at));
     }
 
     /// The result of a coding task waits until the user and the reply

@@ -805,7 +805,10 @@ The events (D65): `voice.state {state, task, said, muted}` on each change
 `working`, `question`, `speaking`; `task` the request, `said` the last
 reply, `muted` the switches `{mic, speaker}` of the method `mute`), `voice.listen {listen}` when the mode changes and once at the start, and `voice.say {state: speaking, text, duration_ms}` for each
 sentence when its sound starts, with the length of its PCM (a late
-sentence gets the rest of its length). The data of a helper are those of
+sentence gets the rest of its length). A sentence without sound, as with
+the speaker muted or the TTS down, goes out too, with the time to read
+it: 60 ms for each character, at least 1.5 s. The state follows it, since
+the agent does not speak, and the next request drops those that wait. The data of a helper are those of
 `mc agent.set` and `mc hud.say`, and chora-mc subscribes to `voice.*`.
 A coding task is a sub-agent: `voice.state {name: coder, state, task,
 said}` with `state` `working`, then `done` or `blocked` (failed or

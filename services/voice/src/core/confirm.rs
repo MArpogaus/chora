@@ -21,6 +21,7 @@ impl Core {
         self.asking = Some(self.replies);
         if !say {
             self.request.clone_from(&text);
+            self.read_until = None;
         }
         self.doing = State::Thinking;
         self.unclear = 0;

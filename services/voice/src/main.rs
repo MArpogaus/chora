@@ -540,8 +540,14 @@ impl Agent {
                     self.transcribe(turn, true, pcm);
                 }
             }
-            ask @ Effect::Ask { .. } => self.ask(ask),
+            ask @ Effect::Ask { .. } => {
+                if matches!(ask, Effect::Ask { say: false, .. }) {
+                    self.tell(mc::Report::Unsay);
+                }
+                self.ask(ask);
+            }
             Effect::Stop(played) => {
+                self.tell(mc::Report::Unsay);
                 if let Some((_, stop, _)) = self.reply.take() {
                     let _ = stop.send(played);
                 }
@@ -566,7 +572,18 @@ impl Agent {
     /// A plugin that claimed the dot shows the question.
     fn hud(&self, effect: Effect) {
         let report = match effect {
-            Effect::Say { text, at, len } => mc::Report::Say { text, at, len },
+            Effect::Say { text, at, len } => mc::Report::Say {
+                text,
+                at,
+                len,
+                read: false,
+            },
+            Effect::Read { text, at, len } => mc::Report::Say {
+                text,
+                at,
+                len,
+                read: true,
+            },
             Effect::Confirm {
                 id,
                 prompt,
@@ -597,6 +614,10 @@ impl Agent {
             }
             _ => return,
         };
+        self.tell(report);
+    }
+
+    fn tell(&self, report: mc::Report) {
         if let Some(mc) = &self.mc {
             let _ = mc.send(report);
         }

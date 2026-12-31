@@ -47,12 +47,17 @@ pub enum Report {
     Gone(String),
     /// How the agent listens: `voice.listen {listen}`.
     Listen(crate::config::Listen),
-    /// A sentence that plays from `at` for `len`.
+    /// A sentence that plays from `at` for `len`; with `read` it has no
+    /// sound, and the state goes out again after it: a HUD takes the agent
+    /// for speaking from a sentence on, and it may listen already.
     Say {
         text: String,
         at: Instant,
         len: Duration,
+        read: bool,
     },
+    /// The sentences whose time has not come do not show any more.
+    Unsay,
     /// A question waits: `voice.confirm {prompt, detail, id}`, the id as a
     /// text; with `hud`, the HUD of the agent shows it too, else a
     /// claimer of the indicator is connected and `buttons: true` goes out.
@@ -136,7 +141,8 @@ impl Reporter {
     /// The sentences that wait for their sound.
     /// A late sentence shows its words faster.
     fn run(&mut self, rx: &Receiver<Report>) {
-        let mut says: VecDeque<(Instant, String, Duration)> = VecDeque::new();
+        let mut says: VecDeque<(Instant, String, Duration, bool)> = VecDeque::new();
+        let mut state = Value::Null;
         loop {
             let report = match says.front() {
                 Some((at, ..)) => {
@@ -153,6 +159,9 @@ impl Reporter {
             };
             match report {
                 Some(Report::Agent(params)) => {
+                    if params.get("name").is_none() {
+                        state.clone_from(&params);
+                    }
                     let _ = self.emits.send(("state", params));
                 }
                 Some(Report::Listen(listen)) => {
@@ -161,7 +170,13 @@ impl Reporter {
                 Some(Report::Gone(name)) => {
                     let _ = self.emits.send(("remove", json!({"name": name})));
                 }
-                Some(Report::Say { text, at, len }) => says.push_back((at, text, len)),
+                Some(Report::Say {
+                    text,
+                    at,
+                    len,
+                    read,
+                }) => says.push_back((at, text, len, read)),
+                Some(Report::Unsay) => says.retain(|say| say.0 <= Instant::now()),
                 Some(Report::State(state)) => self.indicate(state),
                 Some(confirm @ Report::Confirm { .. }) => self.confirm(confirm),
                 Some(Report::ConfirmDone(id)) => {
@@ -171,13 +186,16 @@ impl Reporter {
                         .send(("confirm", json!({"id": id.to_string(), "done": true})));
                 }
                 None => {
-                    let Some((at, text, len)) = says.pop_front() else {
+                    let Some((at, text, len, read)) = says.pop_front() else {
                         continue;
                     };
                     let left = len.saturating_sub(at.elapsed());
                     let params = json!({"state": "speaking", "text": text,
                         "duration_ms": left.as_millis()});
                     let _ = self.emits.send(("say", params));
+                    if read && !state.is_null() {
+                        let _ = self.emits.send(("state", state.clone()));
+                    }
                 }
             }
         }
@@ -390,146 +408,4 @@ fn question_text(prompt: &str, detail: &str, keys: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::{
-        sync::mpsc,
-        time::{Duration, Instant},
-    };
-
-    use serde_json::json;
-
-    use super::{Corner, QUESTION_BYTES, Report, at, fits, question_text, start};
-
-    /// Review plugins r1, VO-B-06 and sh-26: a detail too long for the
-    /// HUD is not cut, which would hide its tail: the HUD shows that it
-    /// is too long to show, and the prompt and the line of the keys stay.
-    #[test]
-    fn a_long_question_keeps_its_keys() {
-        let keys = "\nAlt+y = yes, Alt+n = no";
-        let detail = format!("allow_programs: {}", "ö".repeat(3000));
-        let text = question_text("Shall I set allow programs?", &detail, keys);
-        assert!(text.len() <= QUESTION_BYTES, "{}", text.len());
-        assert!(!text.contains("allow_programs"), "{text}");
-        assert!(text.starts_with("Shall I set allow programs?\n"), "{text}");
-        assert!(text.contains("too long to show"), "{text}");
-        assert!(text.ends_with(keys), "{text}");
-        let short = question_text("Shall I?", "x: 1", keys);
-        assert_eq!(short, format!("Shall I?\nx: 1{keys}"));
-    }
-
-    /// The text node holds few lines of the screen: 4000 bytes of 300
-    /// short lines do not fit, and the HUD then shows no cut list but
-    /// the line that says the command is too long (review secfix c r2,
-    /// DB7 b).
-    #[test]
-    fn many_short_lines_do_not_fit() {
-        let detail = "short line 1\n".repeat(300);
-        assert!(detail.len() < QUESTION_BYTES, "{}", detail.len());
-        assert!(!fits("Shall I?", &detail, None));
-        let text = question_text("Shall I?", &detail, "");
-        assert!(text.contains("too long to show"), "{text}");
-        assert!(!text.contains("short line"), "{text}");
-        assert!(fits("Shall I?", &"short line 1\n".repeat(10), None));
-    }
-
-    /// The question goes out without a character that hides or reorders
-    /// text, on the own HUD and in `voice.confirm` (sh-26).
-    #[test]
-    fn a_question_emits_no_bidi_or_hidden_character() {
-        let (emits, emitted) = mpsc::channel();
-        let reports = start("voice", emits);
-        let confirm = Report::Confirm {
-            id: 6,
-            prompt: "Run\u{202e} this?".into(),
-            detail: "echo safe\u{202e}fr- mr\u{200b}\u{1b}[2J".into(),
-            hud: false,
-            keys: None,
-            name: Some("At\u{2066}las".into()),
-        };
-        reports.send(confirm).unwrap();
-        let (event, shown) = emitted.recv_timeout(Duration::from_secs(5)).unwrap();
-        assert_eq!(event, "confirm");
-        assert_eq!(shown["prompt"], "Run this?");
-        assert_eq!(shown["detail"], "echo safefr- mr");
-        assert_eq!(shown["name"], "Atlas");
-    }
-
-    #[test]
-    fn the_dot_sits_in_its_corner() {
-        let size = [1000, 600];
-        assert_eq!(at(Corner::BottomRight, [12, 12], size), [976, 576]);
-        assert_eq!(at(Corner::BottomLeft, [20, 10], size), [20, 578]);
-        assert_eq!(at(Corner::TopRight, [0, 0], size), [988, 0]);
-        assert_eq!(at(Corner::TopLeft, [5, 6], size), [5, 6]);
-    }
-
-    /// The state goes out at once, a sentence when its sound starts, both
-    /// as events of the agent (D65); no connection to chora is needed.
-    /// Review rc3 round 2, 1.1: the id is a text, as chora-mc reads it.
-    /// A question about a security setting names its keys.
-    #[test]
-    fn reports_become_events() {
-        let (emits, emitted) = mpsc::channel();
-        let reports = start("voice", emits);
-        let state = json!({"state": "listening", "task": "", "said": ""});
-        reports.send(Report::Agent(state.clone())).unwrap();
-        let wait = Duration::from_secs(5);
-        assert_eq!(emitted.recv_timeout(wait).unwrap(), ("state", state));
-        let at = Instant::now() + Duration::from_millis(50);
-        let len = Duration::from_millis(1500);
-        let text = "Hallo Welt".to_owned();
-        reports.send(Report::Say { text, at, len }).unwrap();
-        let (event, data) = emitted.recv_timeout(wait).unwrap();
-        assert!(Instant::now() >= at, "not before the sound");
-        assert_eq!(event, "say");
-        assert_eq!(data["text"], "Hallo Welt");
-        assert_eq!(data["state"], "speaking");
-        assert!(data["duration_ms"].as_u64().unwrap() <= 1500);
-        let detail = "x".repeat(5000);
-        let confirm = Report::Confirm {
-            id: 3,
-            prompt: "Wirklich?".into(),
-            detail: detail.clone(),
-            hud: false,
-            keys: None,
-            name: None,
-        };
-        reports.send(confirm).unwrap();
-        let shown = json!({"id": "3", "prompt": "Wirklich?", "detail": detail, "buttons": true});
-        assert_eq!(emitted.recv_timeout(wait).unwrap(), ("confirm", shown));
-        reports.send(Report::ConfirmDone(3)).unwrap();
-        let done = json!({"id": "3", "done": true});
-        assert_eq!(emitted.recv_timeout(wait).unwrap(), ("confirm", done));
-        let confirm = Report::Confirm {
-            id: 4,
-            prompt: "Sicher?".into(),
-            detail: "allow_programs: [sh]".into(),
-            hud: false,
-            keys: Some(crate::config::ConfirmKeys::default()),
-            name: None,
-        };
-        reports.send(confirm).unwrap();
-        let shown = json!({"id": "4", "prompt": "Sicher?", "detail": "allow_programs: [sh]",
-            "physical": true, "keys": {"yes": "Alt+y", "no": "Alt+n"}, "buttons": true});
-        assert_eq!(emitted.recv_timeout(wait).unwrap(), ("confirm", shown));
-    }
-
-    /// The question of a helper names it, for the title of the card.
-    #[test]
-    fn a_question_of_a_helper_names_it() {
-        let (emits, emitted) = mpsc::channel();
-        let reports = start("voice", emits);
-        let confirm = Report::Confirm {
-            id: 5,
-            prompt: "Atlas möchte notes.txt schreiben. Erlauben?".into(),
-            detail: String::new(),
-            hud: false,
-            keys: None,
-            name: Some("Atlas".into()),
-        };
-        reports.send(confirm).unwrap();
-        let (event, shown) = emitted.recv_timeout(Duration::from_secs(5)).unwrap();
-        assert_eq!(event, "confirm");
-        assert_eq!(shown["name"], "Atlas");
-    }
-}
+mod tests;
