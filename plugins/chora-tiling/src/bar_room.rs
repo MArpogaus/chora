@@ -2,7 +2,7 @@
 //! starts waybar again. The windows keep their places meanwhile, so none
 //! slides under the strip and back.
 
-use crate::{Tiling, full_area, layout::Rect};
+use crate::{Tiling, bar_watch::BarWatch, full_area, layout::Rect};
 use chora_scene::{OutputInfo, ipc::ClientError};
 
 use std::{
@@ -19,6 +19,8 @@ const AWAY: Duration = Duration::from_secs(3);
 pub struct BarRoom {
     back_by: Option<Instant>,
     held: BTreeMap<String, (Rect, Rect)>,
+    /// The screens that came and may lack the panel.
+    pub watch: BarWatch,
 }
 
 impl BarRoom {
@@ -27,14 +29,17 @@ impl BarRoom {
         self.back_by = Some(Instant::now() + AWAY);
     }
 
-    /// When the wait for the panel ends, while an area waits.
+    /// When the wait for the panel ends, while an area waits, or a look at
+    /// a screen that came is due.
     pub fn wake(&self) -> Option<Instant> {
-        self.back_by.filter(|_| !self.held.is_empty())
+        let back = self.back_by.filter(|_| !self.held.is_empty());
+        back.into_iter().chain(self.watch.wake()).min()
     }
 
     /// An output went: its area waits no more.
     pub fn forget(&mut self, name: &str) {
         self.held.remove(name);
+        self.watch.goes(name);
     }
 
     fn waits(&self, now: Instant) -> bool {

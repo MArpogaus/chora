@@ -10,6 +10,7 @@
 )]
 
 mod bar_room;
+mod bar_watch;
 mod card;
 mod closer;
 mod commands;
@@ -683,6 +684,7 @@ fn serve(tiling: &mut Tiling) -> Result<(), ClientError> {
         tiling.follow_card(now)?;
         tiling.follow_system(now)?;
         tiling.end_bar_room(now)?;
+        tiling.watch_bar(now)?;
     }
 }
 
@@ -3550,9 +3552,12 @@ while [ -d "$(dirname "$0")" ]; do sleep 0.1; done"#;
         outputs(&bin, &["A"], &["A", "B", "C"]);
         crate::theme::signal(script.id(), "USR1");
         let second = starts(2);
+        crate::theme::signal(script.id(), "RTMIN+6");
+        let third = starts(3);
         crate::theme::signal(script.id(), "TERM");
         let _ = script.wait();
         assert!(first && second, "no panel after the one that hung");
+        assert!(third, "no panel after tiling found none");
     }
 
     /// The bar started 22 processes a second at rest: each module asked every

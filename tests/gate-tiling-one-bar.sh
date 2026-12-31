@@ -33,7 +33,11 @@
 # fake waybar with a forked child that keeps its name counts as one bar, and
 # a second waybar beside it (a parent that is no waybar) makes two.
 #
-# Usage: tests/gate-tiling-one-bar.sh [lock|fork|product|unit|persona ...]
+# The cell "hang": a screen that comes gets the bar of the waybar that runs,
+# which stays the same one; with a waybar that hangs (SIGSTOP) tiling has the
+# panel start again, and every screen has a bar.
+#
+# Usage: tests/gate-tiling-one-bar.sh [lock|fork|product|unit|hang|persona ...]
 #   BIN: the binaries (default target/debug); the cells to run (default all)
 set -u
 . "$(dirname "$0")/gate-lib.sh"
@@ -81,7 +85,7 @@ stop_session() {
 }
 
 cells=("$@")
-[ ${#cells[@]} -gt 0 ] || cells=(lock fork product unit persona)
+[ ${#cells[@]} -gt 0 ] || cells=(lock fork product unit hang persona)
 want() { [[ " ${cells[*]} " == *" $1 "* ]]; }
 
 temp_config
@@ -171,6 +175,37 @@ if want product || want unit; then
     fi
     stop_session
     none_left "product session" "$runtime"
+    unset CHORA_FLAVOR_DIR
+fi
+
+barred() {
+    ctl outputs | jq '[.[] | select(.work_area[1] > 0)] | length'
+}
+
+every_screen() {
+    until_ok "[ \"\$(barred)\" = $2 ]" "$3" ||
+        fail "hang: $1: $(barred) of $2 screens have a bar"
+}
+
+if want hang; then
+    export CHORA_FLAVOR_DIR=$flavor
+    session_start 1280x800 -- "$bin/chora-tiling"
+    runtime=$XDG_RUNTIME_DIR
+    every_screen "the start" 1 80
+    first=$(cat "$runtime/chora-tiling/waybar.pid")
+    ctl add-output 1024x768+1280+0 >/dev/null
+    every_screen "a screen that comes" 2 40
+    pace 12
+    [ "$(cat "$runtime/chora-tiling/waybar.pid")" = "$first" ] || fail "hang: the panel started again though each screen had its bar"
+    ok "hang: a screen that comes gets the bar of the same waybar"
+    kill -s STOP "$first"
+    ctl add-output 1024x768+2304+0 >/dev/null
+    every_screen "a waybar that hangs" 3 80
+    [ "$(cat "$runtime/chora-tiling/waybar.pid")" != "$first" ] || fail "hang: the waybar that hangs still counts"
+    kill -0 "$first" 2>/dev/null && fail "hang: the waybar that hangs still runs"
+    ok "hang: a waybar that hangs makes room for one with a bar on every screen"
+    stop_session
+    none_left "hang session" "$runtime"
     unset CHORA_FLAVOR_DIR
 fi
 

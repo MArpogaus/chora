@@ -9,6 +9,8 @@
 # ends, and passes SIGUSR2, the reload of the unit, on to waybar. When the
 # configuration changed, as with the hours of the clock, it starts waybar
 # again instead: a waybar that reads it again keeps each value that it had.
+# A SIGRTMIN+6, which chora-tiling sends when a screen that came has no
+# panel, ends a waybar that hangs and starts the next.
 # Without an answer of tiling within 10 seconds, the panel shows on every
 # output, with a line on stderr. jq is needed.
 # The pids of this script and of waybar are written to panel.pid and
@@ -124,12 +126,20 @@ renew() {
     fi
 }
 
+anew() {
+    [ -n "$pid" ] || return
+    again=1
+    rm -f "$pids/waybar.pid"
+    kill -s KILL "$pid" 2>/dev/null
+}
+
 pid=""
 again=""
 look=""
 trap '[ -z "$pid" ] || kill "$pid" 2>/dev/null; exit 0' TERM INT
 trap 'look=1' USR1
 trap renew USR2
+trap anew RTMIN+6
 echo $$ >"$pids/panel.pid"
 
 tiling_outputs() {
