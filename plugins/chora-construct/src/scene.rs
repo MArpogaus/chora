@@ -102,7 +102,7 @@ impl Construct {
             let info = node.surface.unwrap_or_default();
             let label = info.app_id.or(info.title).unwrap_or_default();
             let adopt = &mut |construct: &mut Self, id: &str| {
-                construct.adopt(id, &label, None, Hold::Own, false)
+                construct.adopt(id, &label, None, Hold::Own, true)
             };
             self.settle(changes, adopt)?;
         }

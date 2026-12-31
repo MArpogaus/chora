@@ -543,6 +543,21 @@ pub(crate) mod tests {
         }
     }
 
+    /// From the fourth window of screen size on, one that a program opened
+    /// was hidden: a letter that was closed and opened again stood nowhere
+    /// but in the window list. It stands round the person as any other.
+    #[test]
+    fn every_window_has_a_place_in_a_full_view() {
+        let core = FakeCore::start();
+        let mut construct = flavor(&core, "all-placed");
+        for id in ["s1", "s2", "s3", "s4", "s5", "s6"] {
+            surface(&core.model(), id);
+            construct.event(created(id, None)).unwrap();
+        }
+        assert_eq!(construct.panes.len(), 6);
+        assert!(construct.hidden.is_empty(), "{:?}", construct.hidden);
+    }
+
     /// The voice agent died with a question open: the hints stayed hidden
     /// until the next question, which nobody asked.
     #[test]
