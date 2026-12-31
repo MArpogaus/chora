@@ -12,7 +12,9 @@
 # and shows black when a locker dies: keep-locked, which Lock runs in a unit
 # of its own, as a child where no user manager runs, then starts it again,
 # once a second, until the person unlocks. It writes 0 when the screen is
-# locked, or the status of a locker that never locked it. The unit lasts as
+# locked, or the status of a locker that never locked it. A locker that a
+# signal ends before it says so may have locked the core: one more try takes
+# that lock over. The unit lasts as
 # long as its last process: a locker whose configuration sends it to the
 # background stays, but nobody starts it again. A restart or a shut
 # down that the system refuses is a notice too.
@@ -52,6 +54,7 @@ keep_locked() {
         echo "$?"
     } | {
         read -r ended || ended=1
+        [ "${ended:-0}" -le 128 ] || [ -n "$1" ] || exit 1
         echo "${ended:-0}"
         [ -z "$ended" ] || exit 0
         exec >/dev/null
@@ -101,7 +104,7 @@ lock)
     ;;
 keep-locked)
     name_locker
-    keep_locked
+    keep_locked || keep_locked again
     ;;
 logout)
     [ "$(systemctl --user show -P ActiveState 'chora@*.service' 2>/dev/null)" = active ] && choractl quit && exit 0
