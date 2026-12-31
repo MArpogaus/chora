@@ -562,6 +562,7 @@ mod tests {
             size: Some([800, 600]),
             decoration: None,
             parent: None,
+            fixed: false,
         };
         chora_kit::runtime::Plugin::event(&mut construct, changed()).unwrap();
         construct.comes.clear();

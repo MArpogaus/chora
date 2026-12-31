@@ -391,6 +391,7 @@ fn a_new_title_of_a_window_shows_in_the_other_room() {
         size: None,
         decoration: None,
         parent: None,
+        fixed: false,
     };
     construct.event(changed).unwrap();
     let name = node(&core, "construct-rest-two-construct-label-0-text").expect("a name");
