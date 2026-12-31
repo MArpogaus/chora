@@ -616,6 +616,20 @@ pub(crate) mod tests {
         }
     }
 
+    /// A pane that the person sees from behind is not drawn, and the list
+    /// of the windows said that it shows: nothing told where it is.
+    #[test]
+    fn the_list_tells_a_window_that_is_seen_from_behind() {
+        let core = FakeCore::start().selecting();
+        let mut construct = flavor(&core, "from-behind");
+        surface(&core.model(), "s1");
+        construct.event(created("s1", None)).unwrap();
+        let shown = |c: &mut Construct| c.windows().unwrap()[0].pane;
+        assert_eq!(shown(&mut construct), "shown");
+        construct.panes[0].yaw += std::f64::consts::PI;
+        assert_eq!(shown(&mut construct), "aside");
+    }
+
     /// From the fourth window of screen size on, one that a program opened
     /// was hidden: a letter that was closed and opened again stood nowhere
     /// but in the window list. It stands round the person as any other.
