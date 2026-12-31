@@ -1061,7 +1061,7 @@ pub(crate) mod tests {
     /// a slow one for a person who waits in the walk, take the keyboard.
     #[test]
     fn a_late_window_takes_nobody_from_the_window_they_use() {
-        for (seconds, works, flies) in [(1, true, true), (15, false, true), (15, true, false)] {
+        for (seconds, works, flies) in [(0, true, true), (15, false, true), (1, true, false)] {
             let core = FakeCore::start();
             let mut construct = flavor(&core, "late-start");
             surface(&core.model(), "s1");
@@ -1087,19 +1087,19 @@ pub(crate) mod tests {
         }
     }
 
-    /// A program of the list came after 12 s: the camera flew into its
+    /// A program of the list came late: the camera flew into its
     /// window in the middle of a sentence, and the next words went there.
     /// It comes to its place, and a notice names it. A quick one, one for
     /// which the person waited, and one for nobody in a window take them.
     #[test]
     fn a_late_program_of_the_list_takes_nobody_who_types() {
         let cases = [
-            ("t9", 12, true, false, false),
-            ("t9", 2, true, false, true),
+            ("t9", 1, true, false, false),
+            ("t9", 0, true, false, true),
             ("t9", 12, true, true, true),
             ("t9", 12, false, false, true),
-            ("t1", 12, true, false, false),
-            ("t1", 2, true, false, true),
+            ("t1", 1, true, false, false),
+            ("t1", 0, true, false, true),
         ];
         for (token, seconds, works, asked, flies) in cases {
             let core = FakeCore::start();

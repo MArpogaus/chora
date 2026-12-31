@@ -96,8 +96,9 @@ pub enum Change {
 }
 
 /// How long after its start a window may take the keyboard from a person
-/// who went on typing.
-pub const LATE: std::time::Duration = std::time::Duration::from_secs(3);
+/// who pressed something else meanwhile. Below it they type ahead, as for a
+/// terminal that they opened; later they went on elsewhere.
+pub const LATE: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// What the core says of a new surface (`surface.created`): the facts
 /// that a look settles a proposal with, so that it needs no match on the

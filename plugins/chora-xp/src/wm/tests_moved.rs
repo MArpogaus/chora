@@ -1042,7 +1042,7 @@ mod family {
     #[test]
     fn a_window_of_a_start_leaves_a_menu_that_was_opened_after_it() {
         for menu in ["start", "context"] {
-            for (secs, used) in [(2, "s3"), (12, "s1")] {
+            for (secs, used) in [(0, "s3"), (2, "s1")] {
                 let name = format!("menu-{menu}-{secs}");
                 let (core, mut wm) = a_window_under(&name, menu, secs, true, false);
                 let open = |wm: &Wm| [wm.panel.menu.is_some(), wm.context.is_some()];
@@ -1067,7 +1067,7 @@ mod family {
     /// keeps the keys.
     #[test]
     fn a_window_that_fills_the_screen_leaves_the_menu_its_keys() {
-        let (core, mut wm) = a_window_under("menu-full", "start", 2, true, false);
+        let (core, mut wm) = a_window_under("menu-full", "start", 0, true, false);
         let full = json!({"event": "surface.requested", "surface": "s3", "request": "fullscreen"});
         wm.event(wire(full)).unwrap();
         assert_eq!(holders(&core), [Some(KEYS.into()), Some("s3".into())]);
@@ -1082,7 +1082,7 @@ mod family {
         for menu in ["start", "context"] {
             for (known, asked) in [(true, true), (false, false)] {
                 let name = format!("shuts-{menu}-{known}");
-                let (core, wm) = a_window_under(&name, menu, 1, known, asked);
+                let (core, wm) = a_window_under(&name, menu, 2, known, asked);
                 assert!(wm.panel.menu.is_none() && wm.context.is_none(), "{name}");
                 assert_eq!(holders(&core), [None, Some("s3".into())], "{name}");
                 assert_eq!(stack(&core).last().unwrap(), "xp-win-s3", "{name}");
@@ -1104,7 +1104,7 @@ mod family {
     /// One that comes soon, or that the person waited for, takes the keys.
     #[test]
     fn a_window_that_the_person_waits_for_takes_the_keys() {
-        for (name, secs, asked) in [("soon", 1, false), ("waited", 12, true)] {
+        for (name, secs, asked) in [("soon", 0, false), ("waited", 12, true)] {
             let (core, wm) = a_window_after(name, Duration::from_secs(secs), asked, Value::Null);
             assert_eq!(wm.focused.as_deref(), Some("s2"), "{name}");
             assert_eq!(stack(&core), ["xp-win-s1", "xp-win-s2"], "{name}");

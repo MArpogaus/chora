@@ -399,7 +399,7 @@ serial number is known on every connector, another one by the name of its output
 A window can be on several tags, and an output can show several tags. A
 program that a binding or the program list starts opens its window on the
 tag that showed at that moment, also when the person goes on to another tag before it comes. When it
-comes 3 seconds or more after the start and the person went on in another window, it takes its place
+comes a second or more after the start and the person went on in another window, it takes its place
 without the keyboard, covers no window that fills the screen, and has the mark of one that asks for attention. A
 floating, maximized or fullscreen window leaves the tiles. A floating
 window that nobody placed stands in the centre, and each further one a step
@@ -821,7 +821,7 @@ others to other window managers.
 A new window takes the keyboard. The exception is a window that an
 `app.open` call started: voice and agents make these calls, and such a
 window takes the keyboard only with a click. So does the window of a
-program that needs 3 seconds or more to open while you go on in another
+program that needs a second or more to open while you go on in another
 window: your page stays, and a notice names the page where it waits. A
 binding that shows a scene gives the keyboard to the window of that
 scene, or to none. A click on a line of the overview does the same. When a window closes,
@@ -1192,7 +1192,7 @@ with a double click on a file, so that it shows at 1:1 and
 has the keyboard; the fly-out key leaves it. A window that asks for the
 person on its own, as a document that is open already, moves nobody: a
 notice names it, with the key that shows all windows. So does a program
-whose window comes 3 seconds or more after its start, when the person
+whose window comes a second or more after its start, when the person
 pressed something meanwhile and types into a window, is in a face or looks
 at a cube that stands back. A dialog stands before
 the window that opened it, at the size that it chooses, also when the view
@@ -2574,7 +2574,7 @@ menu, another window or a dialog brings the taskbar back. The program ends the
 full screen, or Restore of the system menu does, and the window returns to its
 place. When an output changes, for example its mode or
 its scale, its shown windows and dialogs move back into its work area. A window that
-does not fit shrinks to it. A window that comes 3 s or more after its start,
+does not fit shrinks to it. A window that comes 1 s or more after its start,
 while the person went on in another window, opens behind that window, and its
 task button lights up. So does each further window of that program, until
 the person goes to one of them. A window that comes while a menu is open that
