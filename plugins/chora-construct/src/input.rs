@@ -248,7 +248,8 @@ impl Construct {
         let before = (self.cube.as_ref()).and_then(crate::cube::Host::noted_focus);
         let ahead = (self.pane_ahead()).and_then(|i| self.panes[i].window().map(String::from));
         let ahead = before.or(ahead);
-        if let Some(surface) = self.cube_for(ahead.clone().filter(|_| focused.is_none()), to) {
+        let marked = (focused.as_ref()).map_or_else(|| ahead.clone(), |n| Some(n.id.clone()));
+        if let Some(surface) = self.cube_for(marked, to) {
             return self.put_pane(&surface);
         }
         let node = match (focused, ahead) {
