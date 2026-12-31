@@ -812,7 +812,6 @@ mod tests {
         chora_kit::wcag::contrast(channels(a), channels(b))
     }
 
-    /// Only the line of the portal about the scheme asks the system.
     /// A monitor that watched starts again when the bus ended under it;
     /// one that never did, without a bus or without `gdbus`, does not.
     #[test]
@@ -830,6 +829,7 @@ mod tests {
         assert!(changed.load(std::sync::atomic::Ordering::Relaxed));
     }
 
+    /// Only the line of the portal about the scheme asks the system.
     #[test]
     fn only_a_change_of_the_colour_scheme_asks_the_system() {
         let line = |key: &str| {
