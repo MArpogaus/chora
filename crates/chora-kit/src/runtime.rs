@@ -740,7 +740,8 @@ pub fn last_move(conn: &mut Conn, mut event: Event) -> Result<(Event, Option<Eve
 /// # Errors
 ///
 /// The socket fails.
-pub fn dispatch<P: Plugin>(plugin: &mut P, event: Event) -> Result<(), ClientError> {
+pub fn dispatch<P: Plugin>(plugin: &mut P, mut event: Event) -> Result<(), ClientError> {
+    keypad_enter(&mut event);
     let rt = plugin.runtime();
     rt.phase = Phase::Serves;
     log_act(rt.conn.name(), &event);
@@ -784,6 +785,16 @@ pub fn dispatch<P: Plugin>(plugin: &mut P, event: Event) -> Result<(), ClientErr
             crate::display::follow(plugin, &event)?;
             plugin.event(event)
         }
+    }
+}
+
+/// Names the Enter of the keypad `Return`, so that it does in every look
+/// what Enter does.
+fn keypad_enter(event: &mut Event) {
+    if let Event::NodeKey { key, .. } = event // injected: only names the key; the plugin drops injected ones
+        && key == "KP_Enter"
+    {
+        "Return".clone_into(key);
     }
 }
 
@@ -1843,6 +1854,19 @@ mod tests {
         rt.end_grabs().unwrap();
         assert!(rt.holds("Alt+Super+2"), "a give key stays with the plugin");
         assert!(!rt.holds("Super+t"), "another binding goes");
+    }
+
+    /// The Enter of the keypad does what Enter does in every look: none of
+    /// them has to name it.
+    #[test]
+    fn the_enter_of_the_keypad_is_enter() {
+        let mut plugin = recorder();
+        for state in ["pressed", "released"] {
+            let key = json!({"event": "node.key", "node": "page", "key": "KP_Enter", "code": 96, "state": state});
+            dispatch(&mut plugin, serde_json::from_value(key).unwrap()).unwrap();
+        }
+        let said = |e: &Event| matches!(e, Event::NodeKey { key, .. } if key == "Return"); // injected: a test
+        assert_eq!(plugin.seen.iter().filter(|e| said(e)).count(), 2);
     }
 
     #[test]
