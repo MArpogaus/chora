@@ -67,6 +67,7 @@ fn state() -> State {
         },
         menu: None,
         scale: 1.0,
+        zoom: 1.0,
         behind: Behind::Nothing,
         injected: false,
     }

@@ -3,6 +3,7 @@
 //! and the pointer on them. What a hint looks like is in `hints`.
 
 use super::{ClientError, Command, Construct, Duration, Instant, NAME, PropsUpdate, Value};
+use chora_kit::zoom;
 
 impl Construct {
     /// When the time of the hints ends; never while the cube turns or a
@@ -367,6 +368,14 @@ impl Construct {
             .or_else(|| self.pane_window())
     }
 
+    /// The window `surface` of the construct when the key to the window
+    /// manager `to` has to open the cube for it: `to` is the face manager
+    /// and does not run, so that a give is refused.
+    pub(crate) fn cube_for(&self, surface: Option<String>, to: &str) -> Option<String> {
+        let opens = self.cube.is_none() && to == self.face_manager();
+        surface.filter(|w| opens && !self.face_manager_elsewhere() && self.own_window(w))
+    }
+
     /// The window of the put that waits (`put_pane`), out of the panes.
     pub(crate) fn put_waiting(&self) -> Option<String> {
         let put = self.cube.as_ref()?.put_later.as_ref()?;
@@ -585,6 +594,10 @@ impl Construct {
                     index: None,
                 });
             }
+            let zoom = self.zoom();
+            for root in [crate::hints::HINTS, crate::hints::HITS] {
+                zoom::enlarge(&mut commands, root, zoom);
+            }
         }
         self.hints.shown = wanted;
         self.hints.weights.clear();
@@ -697,7 +710,8 @@ impl Construct {
 
     /// The room of the bar beside an open chat.
     fn hint_room(&self) -> crate::hints::Room {
-        crate::hints::Room::of([self.lens.w, self.lens.h], self.chat)
+        let zoom = self.zoom();
+        crate::hints::Room::of(self.room(zoom), self.chat.map(|left| left / zoom))
     }
 
     /// The chat of the HUD host opened, moved or closed: the bar keeps
@@ -834,7 +848,7 @@ impl Construct {
         let Some(host) = self.cube_ahead() else {
             return Ok(Vec::new());
         };
-        let Some(anchor) = host.label_anchor(&self.lens, &self.pose) else {
+        let Some(anchor) = host.label_anchor(&self.lens, &self.pose, self.room(self.zoom())) else {
             return Ok(Vec::new());
         };
         let faces = host.front_face().1;
@@ -879,7 +893,7 @@ impl Construct {
         let (Some(label), Some(host)) = (self.hints.label, self.cube.as_ref()) else {
             return Ok(());
         };
-        let Some(anchor) = host.label_anchor(&self.lens, &self.pose) else {
+        let Some(anchor) = host.label_anchor(&self.lens, &self.pose, self.room(self.zoom())) else {
             return Ok(());
         };
         let at = crate::hints::face_label_place(
@@ -922,9 +936,14 @@ impl Construct {
         Ok(())
     }
 
+    /// The y on the screen where the band of the hints begins.
+    pub(crate) fn hints_top(&self) -> f64 {
+        crate::hints::BOTTOM.mul_add(-self.zoom(), self.lens.h)
+    }
+
     /// The pointer rests low or not: the hints of the walk follow it.
     pub(crate) fn hint_pointer(&mut self, y: f64) -> Result<(), ClientError> {
-        let low = y >= self.lens.h - crate::hints::BOTTOM;
+        let low = y >= self.hints_top();
         if low == self.hints.low {
             return Ok(());
         }

@@ -421,9 +421,11 @@ fn a_created_surface_tells_its_facts_and_its_label() {
         token: Some("t1".into()),
         asked: false,
         parent: Some("s0".into()),
+        fixed: true,
     };
     let created = Created::of(&event).unwrap();
     assert_eq!(created.parent.as_deref(), Some("s0"));
+    assert!(created.fixed);
     assert_eq!(created.surface, "s1");
     assert_eq!(created.to.as_deref(), Some(NAME));
     assert_eq!(

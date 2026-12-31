@@ -43,8 +43,8 @@
 # 1:1: the rect of the pane is the rect of the window, and as wide as its
 # buffer. The step back from the last of four terminals stands before it;
 # back at the start (H) it is out of sight, and the give key means the pane
-# ahead: a give to a window manager that does not run says so in a notice
-# with the reason, and loses no window.
+# ahead: a give to tiling, which does not run, says so in a notice with the
+# reason, and loses no window. The key of the face manager opens the cube.
 #
 # The walk hints show only what applies, at most five, centred and 32 from
 # the bottom: with one pane `W A S D Walk`, `Fly in`, `Super T Terminal`
@@ -373,8 +373,8 @@ refused_give() {
         { echo "FAIL: $tag: a look away from the window just left still puts it into a face: $(hint_ids)"; failed=1; }
     seen=""
     t0=$SECONDS
-    key Super+Alt+2
-    until_ok 'notice_seen "XP did not take the window: it is not running."' ||
+    key Super+Alt+1
+    until_ok 'notice_seen "Tiling did not take the window: it is not running."' ||
         { echo "FAIL: $tag: give: the notice of a refused give reads '$(notices)', seen: $seen"
           echo "DIAG state: $(ctl call notify state.get 2>&1 | jq -c 'del(.texts)' 2>&1)"
           echo "DIAG env: $(tail -n 12 "$GATE_ENV" 2>&1)"

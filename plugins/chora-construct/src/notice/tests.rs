@@ -42,7 +42,13 @@ fn names_that_a_read_only_file_forgets_are_told() {
     assert!(!c.settings.value.labels);
     let calls = shown(&core);
     assert_eq!(calls.len(), 1, "{calls:?}");
-    assert_eq!(calls[0]["params"]["body"], "chora-construct.yaml");
+    let why = chora_kit::words::Word::NotSavedRight;
+    assert_eq!(
+        calls[0]["params"]["body"],
+        why.text(chora_kit::words::Language::of_session())
+    );
+    c.labels_key();
+    assert_eq!(shown(&core).len(), 1, "the same cause is told once");
 }
 
 /// A window that waits in the window list tells the key of the list

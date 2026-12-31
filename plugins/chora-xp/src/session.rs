@@ -4,6 +4,7 @@
 //! clear shield that takes the clicks outside. The measurements follow the
 //! XP screenshots and `SessionDialogView.qml` of the reference.
 
+use chora_kit::zoom;
 use chora_scene::{Command, InputMode, NodeKind, PropsUpdate, text_meta};
 
 use crate::{
@@ -120,8 +121,9 @@ pub fn buttons(mode: Mode, suspend: bool) -> Vec<Button> {
 }
 
 /// The top-left corner of the dialog in the middle of an output.
-pub fn center([w, h]: [i32; 2]) -> [i32; 2] {
-    [(w - SIZE[0]) / 2, (h - SIZE[1]) / 2]
+pub fn center([w, h]: [i32; 2], zoom: f64) -> [i32; 2] {
+    let [_, _, dw, dh] = zoom::pixels([0, 0, SIZE[0], SIZE[1]], zoom);
+    [(w - dw) / 2, (h - dh) / 2]
 }
 
 /// An open dialog.
@@ -132,6 +134,8 @@ pub struct Dialog {
     /// The size of the output.
     size: [i32; 2],
     origin: [i32; 2],
+    /// The factor of the text size of the person.
+    zoom: f64,
     buttons: Vec<Button>,
     hovered: Option<usize>,
     pressed: Option<usize>,
@@ -150,12 +154,21 @@ impl Dialog {
             output: output.into(),
             mode,
             size,
-            origin: center(size),
+            origin: center(size, 1.0),
+            zoom: 1.0,
             buttons: buttons(mode, suspend),
             hovered: None,
             pressed: None,
             focus: None,
         }
+    }
+
+    /// The dialog in a text size of the person.
+    #[must_use]
+    pub fn sized(mut self, zoom: f64) -> Self {
+        self.zoom = zoom;
+        self.origin = center(self.size, zoom);
+        self
     }
 
     /// Whether a node belongs to a dialog.
@@ -201,7 +214,10 @@ impl Dialog {
                 id: DIALOG.into(),
                 kind: NodeKind::Group,
                 parent: GROUP.into(),
-                props: PropsUpdate::at(self.origin),
+                props: PropsUpdate {
+                    transform: Some(zoom::at(self.origin.map(f64::from), self.zoom)),
+                    ..PropsUpdate::default()
+                },
             },
             Command::Create {
                 id: FRAME.into(),
@@ -274,7 +290,10 @@ impl Dialog {
             return (Vec::new(), None);
         };
         let [x, y, w, h] = self.buttons[index].rect;
-        let [x, y] = [x + self.origin[0], y + self.origin[1]];
+        let [px, py] = [
+            (px - f64::from(self.origin[0])) / self.zoom,
+            (py - f64::from(self.origin[1])) / self.zoom,
+        ];
         let inside = (f64::from(x)..f64::from(x + w)).contains(&px)
             && (f64::from(y)..f64::from(y + h)).contains(&py);
         (
@@ -489,7 +508,8 @@ mod tests {
 
     #[test]
     fn the_dialog_sits_in_the_middle() {
-        assert_eq!(center([1280, 800]), [483, 300]);
+        assert_eq!(center([1280, 800], 1.0), [483, 300]);
+        assert_eq!(center([1280, 800], 1.5), [404, 250]);
     }
 
     #[test]

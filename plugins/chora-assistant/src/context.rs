@@ -619,6 +619,7 @@ impl Agent {
             self.deferred.clear();
             let commands = self.replace_assistant()?;
             self.apply(commands)?;
+            self.chat_restyle()?;
             for old in std::mem::take(&mut self.stale) {
                 let _ = std::fs::remove_dir_all(old);
             }

@@ -316,6 +316,12 @@ fn the_room_names_its_panes_and_none_while_the_names_are_hidden() {
     let before = rests(&applied);
     construct.frame().unwrap();
     assert_eq!(rests(&applied), before, "a still room");
+    let file = construct.settings.file().to_owned();
+    chora_kit::testing::set_system(&mut construct, &file, "appearance.text_size", 125);
+    construct.frame().unwrap();
+    let group = node(&core, name.trim_end_matches("-text")).expect("its group");
+    let scale = group.props.transform.scale_2d().map(|(scale, _)| scale);
+    assert_eq!(scale, Some(1.25), "in the text size of the person");
     construct.settings.value.labels = false;
     construct.frame().unwrap();
     assert!(!has(&core.model(), name));
@@ -391,6 +397,7 @@ fn a_new_title_of_a_window_shows_in_the_other_room() {
         size: None,
         decoration: None,
         parent: None,
+        fixed: false,
     };
     construct.event(changed).unwrap();
     let name = node(&core, "construct-rest-two-construct-label-0-text").expect("a name");

@@ -69,7 +69,7 @@ use smithay::{
         shell::{
             wlr_layer::WlrLayerShellState,
             xdg::{
-                ToplevelSurface, XdgShellState, XdgToplevelSurfaceData,
+                SurfaceCachedState, ToplevelSurface, XdgShellState, XdgToplevelSurfaceData,
                 decoration::XdgDecorationState,
             },
         },
@@ -427,7 +427,7 @@ fn new_assets(loop_handle: &LoopHandle<'static, State>) -> Assets {
             }
         })
         .expect("the event loop takes the channel of the images");
-    assets.images.start_worker(done);
+    assets.images.start_workers(&done);
     assets
 }
 
@@ -767,6 +767,12 @@ impl State {
             .ok()
             .and_then(|c| c.get_data::<crate::client::ClientState>()?.name.clone());
         with_states(toplevel.wl_surface(), |states| {
+            let fixed = {
+                let mut bounds = states.cached_state.get::<SurfaceCachedState>();
+                let bounds = bounds.current();
+                let [w, h] = [bounds.min_size.w, bounds.min_size.h];
+                w > 0 && h > 0 && bounds.min_size == bounds.max_size
+            };
             #[allow(clippy::expect_used, reason = "smithay adds the role data")]
             let data = states
                 .data_map
@@ -780,6 +786,7 @@ impl State {
                 size: Some([size.w, size.h]),
                 decoration,
                 client: client.clone(),
+                fixed,
             }
         })
     }

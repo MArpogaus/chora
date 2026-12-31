@@ -7,8 +7,8 @@ use super::{
     ClientError, Command, Config, DESKTOPS, EVENTS, Effects, ExportMethod, HashMap, Instant, KEYS,
     KeyAction, Launches, METHODS, Mixer, NAME, NodeKind, OutputInfo, PropsUpdate, ROOT, Rect,
     RpcError, Runtime, Screen, Screens, Sound, Theme, WINDOWS, Wm, apps, decoration, desk,
-    desk::Desktop, desk_id, float, give, grab_keys, grab_keys_of, hosted::CubeKeys, max_scale,
-    move_method, panel, panel::Panel, settings, taskbar, window, without_reserve,
+    desk::Desktop, desk_id, float, give, grab_keys, grab_keys_of, hosted::CubeKeys, move_method,
+    panel, panel::Panel, settings, window, without_reserve,
 };
 use chora_draw::fade::Fade;
 
@@ -112,6 +112,7 @@ impl Wm {
             leaving: Vec::new(),
             fade: Fade::default(),
             context: None,
+            sized: 1.0,
             sys_window: None,
             looks: Vec::new(),
             looks_failed: false,
@@ -213,6 +214,7 @@ impl Wm {
                 token: None,
                 asked: false,
                 parent: self.kept.get(&node.id).and_then(|k| k.parent.clone()),
+                fixed: info.fixed,
             };
             let changes = self.book.claim(&node.id, node.to.as_deref(), None);
             self.settle(changes, Some(&facts))?;
@@ -295,7 +297,9 @@ impl Wm {
         let outputs: Vec<OutputInfo> = (self.rt.outputs()?.into_iter())
             .map(|o| without_reserve(&self.reserved, o))
             .collect();
-        self.theme.set_scale(max_scale(&outputs));
+        self.sized = self.zoom();
+        let scale = self.picture_scale(&outputs);
+        self.theme.set_scale(scale);
         let mut commands: Vec<Command> = old_root
             .then(|| Command::Remove {
                 id: NAME.into(),
@@ -304,6 +308,7 @@ impl Wm {
             .into_iter()
             .collect();
         commands.extend(Self::roots());
+        commands.extend((self.sized > 1.0).then(|| self.sized_menus()));
         for desktop in 0..DESKTOPS {
             commands.push(Command::Create {
                 id: desk_id(desktop),
@@ -337,7 +342,7 @@ impl Wm {
     }
 
     pub(super) fn add_output(&mut self, output: &OutputInfo) {
-        let screen = Screen::new(output, taskbar::edge(self.taskbar));
+        let screen = Screen::new(output, self.bar_edge(output.layout_area()));
         self.screens.push(screen);
     }
 
@@ -438,7 +443,8 @@ impl Wm {
     /// those of the change, so that the new pictures of the change win.
     pub(super) fn rescale(&mut self) -> Result<Vec<Command>, ClientError> {
         let outputs = self.outputs();
-        if !self.theme.set_scale(max_scale(&outputs)) {
+        let scale = self.picture_scale(&outputs);
+        if !self.theme.set_scale(scale) {
             return Ok(Vec::new());
         }
         let mut commands = Vec::new();

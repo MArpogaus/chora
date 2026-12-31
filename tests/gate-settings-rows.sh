@@ -6,9 +6,10 @@
 # 2. Left and Right switch between light and dark, live.
 # 3. A click takes the word 12 hours, one on the track of the volume sets
 #    the level, and a change of the volume by its key shows.
-# 4. The row of the terminal steps to the next installed one, and names it.
-# 5. The last row has the voice agent, here a stand-in, mute the microphone.
-# 6. Escape closes them, and the key of the terminal starts that one.
+# 4. The row of the text size steps to the next one, and names it.
+# 5. The row of the terminal steps to the next installed one, and names it.
+# 6. The last row has the voice agent, here a stand-in, mute the microphone.
+# 7. Escape closes them, and the key of the terminal starts that one.
 #
 # xp keeps the dialogs of XP: Super+comma opens the Control Panel and closes
 # it, the arrows and Return go through a category to Display Properties, and
@@ -100,6 +101,7 @@ part() {
 opened() { part "$1" sound-level | jq -e 'length > 0' >/dev/null; }
 closed() { ctl call "$1" state.get '{}' | jq -e '.open | length == 0' >/dev/null; }
 terminal_is() { part "$1" terminal-program | jq -e --arg t "$2" '.[0].text == $t' >/dev/null; }
+text_is() { part "$1" text-program | jq -e --arg t "$2" '.[0].text == $t' >/dev/null; }
 sound_says() { part "$1" sound-level | jq -e --arg t "$2" '.[0].text == $t' >/dev/null; }
 system_has() { [ "$(ctl get "$1")" = "$2" ]; }
 click_share() {
@@ -192,6 +194,15 @@ for look in "${looks[@]}"; do
     until_ok "sound_says $look 75%" 60 || fail "$look: the key of the volume did not show"
     shot "$look" dark
     ok "$look: the pointer takes a word and a level, and a volume key shows"
+
+    until_ok "text_is $look Normal" 60 || fail "$look: the text is not Normal at first"
+    text=(text-track 0.9)
+    [ "$look" != mc ] || text=(text-program-hit 0.5)
+    click_share "$look" "${text[@]}"
+    until_ok "system_has appearance.text_size 125" 60 || fail "$look: the step to the next text size: $(ctl get appearance.text_size)"
+    until_ok "text_is $look Large" 60 || fail "$look: the settings do not name the size Large"
+    shot "$look" text
+    ok "$look: the pointer steps to the next text size"
 
     until_ok "terminal_is $look Foot" 60 || fail "$look: the settings do not name foot"
     terminal=(terminal-track 0.9)

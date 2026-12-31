@@ -11,6 +11,7 @@ use crate::{
     text::{Font, Text},
     theme::{Picture, Rect, Theme},
 };
+use chora_kit::zoom;
 use chora_scene::{Command, NodeKind, PropsUpdate, text_meta};
 
 /// The number of desktops, one per button of the pager.
@@ -227,7 +228,8 @@ impl Part {
 pub struct Bar {
     /// The output name.
     pub output: String,
-    /// The work area of the output, with the taskbar.
+    /// The work area of the output, with the taskbar, in the units of the
+    /// text size of the person.
     pub area: Rect,
     /// A client shows the output, as the face of a cube.
     pub is_virtual: bool,
@@ -380,6 +382,19 @@ pub fn edge(settings: Settings) -> i32 {
         HIDDEN_STRIP
     } else {
         HEIGHT
+    }
+}
+
+/// The pixels at the bottom of the work area `area` of an output that
+/// `height` units there cover in a text size.
+#[must_use]
+pub fn covered(area: Rect, height: i32, zoom: f64) -> i32 {
+    let [_, top, _, all] = zoom::around(area, zoom);
+    let [_, edge, ..] = zoom::pixels([0, top + all - height, 0, 0], zoom);
+    if height == 0 {
+        0
+    } else {
+        area[1] + area[3] - edge
     }
 }
 

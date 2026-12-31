@@ -182,6 +182,8 @@ pub(crate) mod tests {
     };
     use chora_scene::{Event, Node, SurfaceRequest};
 
+    use std::time::{Duration, Instant};
+
     use crate::{Construct, NAME, config};
 
     /// The construct as the flavor, built on a fake core of the test.
@@ -541,6 +543,89 @@ pub(crate) mod tests {
             let expected = (!left).then_some("s2");
             assert_eq!(again.inside().as_deref(), expected, "left: {left}");
             assert_eq!(again.panes.len(), 2);
+        }
+    }
+
+    /// The xp of an open cube took the windows of the room as they were
+    /// free for a moment, so they stood in a face after a restart.
+    #[test]
+    fn a_restart_leaves_no_window_to_another_look() {
+        let core = FakeCore::start().selecting();
+        core.outputs(serde_json::json!([output("test")]));
+        let mut construct = flavor(&core, "no-gap");
+        construct.build().unwrap();
+        for id in ["s1", "s2"] {
+            surface(&core.model(), id);
+            construct.event(created(id, None)).unwrap();
+        }
+        let applied = core.record(|method, params| {
+            (method == "scene.apply").then(|| params["commands"].to_string())
+        });
+        core.model().lock().unwrap().scene.set_focused(Some("s1"));
+        let mut again = flavor(&core, "no-gap-again");
+        again.start().unwrap();
+        assert_eq!(again.panes.len(), 2);
+        let lines = applied.lock().unwrap();
+        let freed = lines.iter().find(|l| l.contains(r#""attach""#));
+        assert_eq!(freed, None, "only a free window is attached");
+        let goes = lines
+            .iter()
+            .find(|l| l.contains(r#"{"remove":{"id":"construct"}}"#));
+        let lets_go = r#""focus":{"surface":null}"#;
+        assert!(
+            goes.unwrap().contains(lets_go),
+            "the new one hears of no keyboard that never left its window"
+        );
+        assert_eq!(again.book.has("s1"), again.owns("s1"));
+        assert!(!chora_kit::testing::has(&core.model(), "construct-kept"));
+        assert_eq!(again.hidden, Vec::<String>::new());
+    }
+
+    /// A core as a construct leaves it that died in the midst of its start:
+    /// `s1` and `s2` wait in the group of the restart, and a room is there
+    /// when it was `built`.
+    fn died_in_its_start(built: bool) -> FakeCore {
+        let core = FakeCore::start().selecting();
+        core.outputs(serde_json::json!([output("test")]));
+        let mut first = flavor(&core, &format!("died-{built}"));
+        for id in ["s1", "s2"] {
+            surface(&core.model(), id);
+            first.event(created(id, None)).unwrap();
+        }
+        let mut left = crate::scene::keep_windows(&["s1".to_owned(), "s2".to_owned()]);
+        left.push(crate::scene::removed(NAME));
+        first.rt.conn.apply(left).unwrap();
+        if built {
+            let mut first = flavor(&core, "died-as-it-built");
+            first.build().unwrap();
+            let rest = crate::panes::create(
+                "construct-rest-of-it",
+                chora_scene::NodeKind::Group,
+                NAME,
+                chora_scene::PropsUpdate::default(),
+            );
+            first.rt.conn.apply(vec![rest]).unwrap();
+        }
+        core
+    }
+
+    /// The next start takes the windows out of that group and clears the
+    /// rest away.
+    #[test]
+    fn a_start_that_died_loses_no_window_in_the_next_one() {
+        for built in [false, true] {
+            let core = died_in_its_start(built);
+            let has = |id: &str| chora_kit::testing::has(&core.model(), id);
+            assert_eq!((has("construct-kept"), has(NAME)), (true, built));
+            let mut again = crate::rest::tests::on(&core, &format!("died-again-{built}"));
+            again.start().unwrap();
+            assert_eq!(again.panes.len(), 2, "built: {built}");
+            for id in ["s1", "s2"] {
+                let parent = crate::rest::tests::node(&core, id).unwrap().parent;
+                assert_eq!(parent, Some(crate::window_pane(id)), "built: {built}");
+            }
+            assert!(!has("construct-kept") && !has("construct-rest-of-it"));
+            assert_eq!(again.hidden, Vec::<String>::new());
         }
     }
 
@@ -990,6 +1075,37 @@ pub(crate) mod tests {
         );
         assert_eq!(owner(&core.model(), "s1"), None);
         assert_eq!(chora_kit::testing::phases(&core.model(), NAME).len(), 0);
+    }
+
+    /// The window of a slow terminal comes to its place, but the camera
+    /// leaves no window that the person works in by then. A quick one, and
+    /// a slow one for a person who waits in the walk, take the keyboard.
+    #[test]
+    fn a_late_window_takes_nobody_from_the_window_they_use() {
+        for (seconds, works, flies) in [(1, true, true), (15, false, true), (15, true, false)] {
+            let core = FakeCore::start();
+            let mut construct = flavor(&core, "late-start");
+            surface(&core.model(), "s1");
+            construct.event(created("s1", None)).unwrap();
+            if works {
+                construct.fly_into_window("s1").unwrap();
+            }
+            let since = Instant::now().checked_sub(Duration::from_secs(seconds));
+            construct.waiting.push(crate::Waiting {
+                key: true,
+                since: since.unwrap(),
+                ..crate::Waiting::new(Some("t1".into()), crate::PaneFile::default())
+            });
+            surface(&core.model(), "s2");
+            let late = chora_kit::testing::created_by("s2", "slow", None, Some("t1"));
+            construct.event(late).unwrap();
+            assert!(construct.panes.iter().any(|p| p.window() == Some("s2")));
+            let there = construct.window_in_use().as_deref() == Some("s2");
+            assert_eq!(
+                there, flies,
+                "after {seconds} s, works in a window: {works}"
+            );
+        }
     }
 
     /// The guard of co-27 (rv-2): an overlay shows a window that the core

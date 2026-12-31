@@ -192,6 +192,14 @@ impl Headless {
         }
     }
 
+    /// Puts a new output in the place of one that is off.
+    pub fn replace_output(&mut self, old: &Output, new: &Output) {
+        let mut virtuals = self.outputs.iter_mut();
+        if let Some(entry) = virtuals.find(|v| v.texture.output() == old) {
+            entry.texture = OutputTexture::new(new.clone());
+        }
+    }
+
     /// Whether the renderer can use a buffer of a client.
     pub fn import_dmabuf(&mut self, dmabuf: &Dmabuf) -> bool {
         self.renderer.import_dmabuf(dmabuf, None).is_ok()
@@ -361,13 +369,7 @@ fn render_frame(state: &mut State, output: &Output, index: usize) -> Result<bool
     let Some(target) = headless.outputs.get_mut(index) else {
         return Ok(false);
     };
-    let mut parts = render::Parts {
-        scene,
-        windows,
-        assets,
-        lock: lock.as_ref(),
-        depth: 0,
-    };
+    let mut parts = render::Parts::new(scene, windows, assets, lock.as_ref());
     target
         .texture
         .render(&mut headless.renderer, &mut parts, &view)

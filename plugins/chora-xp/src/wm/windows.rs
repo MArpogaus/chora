@@ -32,6 +32,7 @@ impl Wm {
     ) -> Result<bool, ClientError> {
         let previous = self.focused.clone();
         let mut window = Window::new(surface, app_id, title);
+        window.percent = self.percent();
         window.parent = parent;
         window.icon = window_icon(&mut self.icons, window.app_id.as_deref());
         window.desktop = self.kept.get(surface).map_or(self.desktop, |k| k.desktop);
@@ -109,7 +110,8 @@ impl Wm {
                 window::amid(outer, opener, area)
             } else {
                 let icons = self.icon_strip(area);
-                let place = self.places.place(turn, outer, area, icons);
+                let step = self.windows[i].frame().title();
+                let place = self.places.place(turn, outer, area, [icons, step]);
                 self.windows[i].cascaded = Some(place);
                 place
             };
@@ -143,6 +145,9 @@ impl Wm {
         }
         w.minimized = k.minimized;
         w.away = k.away;
+        if k.put_away {
+            self.hidden.push(w.surface.clone());
+        }
         if self
             .screens
             .iter()
@@ -335,7 +340,11 @@ impl Wm {
         let Some(bar) = self.screens.at(self.windows[i].rect()) else {
             return Vec::new();
         };
-        let at = reachable([x, y], width, bar.usable());
+        let at = reachable(
+            [x, y],
+            [width, self.windows[i].frame().title()],
+            bar.usable(),
+        );
         if self.windows[i].fills() || at == [x, y] {
             return Vec::new();
         }
@@ -383,7 +392,9 @@ impl Wm {
         self.index(surface)
             .map(on)
             .and_then(|screen| self.bars().get(screen)?.task_target(surface))
-            .unwrap_or([0.0, 0.0, 160.0, 25.0])
+            .map_or([0.0, 0.0, 160.0, 25.0], |rect| {
+                rect.map(|side| side * self.zoom())
+            })
     }
 
     pub(super) fn minimize(&mut self, surface: &str) -> Vec<Command> {
@@ -644,7 +655,8 @@ impl Wm {
         if let Some(at) = at.filter(|_| !self.windows[i].fills()) {
             let [.., w, _] = self.windows[i].rect();
             let icons = self.icon_strip(target);
-            self.windows[i].pos = dropped_at(target, w, at, icons);
+            let title = self.windows[i].frame().title();
+            self.windows[i].pos = dropped_at(target, [w, title], at, icons);
             commands.push(self.windows[i].place());
         }
         commands.extend(self.activate(surface));

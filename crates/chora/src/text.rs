@@ -42,6 +42,11 @@ const MAX_RASTER_BYTES: usize = 16 * 1024 * 1024;
 const MAX_TOTAL_BYTES: usize = 256 * 1024 * 1024;
 /// The physical scales a node keeps rasters for.
 const MAX_SCALES: usize = 4;
+/// The most that the scale of its groups adds to the raster of a text.
+const MAX_ZOOM: f64 = 4.0;
+/// The steps of that scale: a client that moves it frame by frame gets a
+/// new raster only at each step.
+const ZOOM_STEP: f64 = 0.25;
 
 /// The props a layout depends on.
 #[derive(Clone, PartialEq)]
@@ -608,21 +613,33 @@ fn mul(c: u8, a: u8) -> u8 {
     u8::try_from((u16::from(c) * u16::from(a) + 127) / 255).unwrap_or(c)
 }
 
-/// The render element of a text node: the raster at the output scale,
-/// drawn at the layout size times the node scale. `None` for a node
-/// without text or beyond the raster limits.
+/// The scale that a text is rastered at on an output of scale 1, for a
+/// `resting` scale of its node: the next step above it, so that the text
+/// of an enlarged group is sharp. A smaller text shrinks as it did.
+fn zoom(resting: f64) -> f64 {
+    let steps = (resting / ZOOM_STEP - 1e-6).ceil();
+    (steps * ZOOM_STEP).clamp(1.0, MAX_ZOOM)
+}
+
+/// The render element of a text node: the raster at the output scale times
+/// the [`zoom`] of its `resting` scale, or without the zoom where that is
+/// beyond the raster limits, drawn at the layout size times the node scale.
+/// `None` for a node without text or beyond the raster limits.
 ///
 /// the wrap keeps the variant apart from the cursor's element.
 pub fn element<R>(
     texts: &Texts,
     renderer: &mut R,
     node: &Node,
+    resting: f64,
     placement: &Placement,
 ) -> Option<SceneElement<R>>
 where
     R: MeshRenderer,
 {
-    let (buffer, size, pixels) = texts.laid_out(node, placement.output_scale)?;
+    let scale = placement.output_scale;
+    let (buffer, size, pixels) =
+        (texts.laid_out(node, scale * zoom(resting))).or_else(|| texts.laid_out(node, scale))?;
     let src = Rectangle::from_size(Size::from((f64::from(pixels[0]), f64::from(pixels[1]))));
     #[expect(
         clippy::cast_possible_truncation,
@@ -943,6 +960,16 @@ mod tests {
             let (_, [w, h], rgba) = super::paint(&mut fonts, &key, scale).expect("a raster");
             assert!(w.fract() == 0.0 && h.fract() == 0.0, "{w}x{h} at {scale}");
             assert_eq!(rgba.len(), w as usize * h as usize * 4);
+        }
+    }
+
+    #[test]
+    fn an_enlarged_text_gets_a_raster_of_its_size_and_no_other_does() {
+        for resting in [0.0, 0.5, 0.98, 1.0, 1.0 + 1e-9] {
+            assert_eq!(super::zoom(resting), 1.0, "{resting}");
+        }
+        for (resting, raster) in [(1.25, 1.25), (1.3, 1.5), (1.5, 1.5), (9.0, 4.0)] {
+            assert_eq!(super::zoom(resting), raster, "{resting}");
         }
     }
 

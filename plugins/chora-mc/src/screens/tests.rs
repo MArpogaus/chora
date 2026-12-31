@@ -603,7 +603,7 @@ fn a_look_that_starts_with_mc_gets_its_screen() {
     let first = mc.output.clone().unwrap();
     desk.0.lock().unwrap().0.extend([first, side()]);
     mc.start(Vec::new()).unwrap();
-    assert!(pages(&mc)[1].is_some());
+    assert_eq!(pages(&mc), [Some("agenda"), Some("morning")]);
     let mut other = core.connect("tiling");
     let claim = PropsUpdate {
         claim: Some(Some([1280.0, 0.0, 1000.0, 700.0])),
@@ -614,6 +614,31 @@ fn a_look_that_starts_with_mc_gets_its_screen() {
         .unwrap();
     mc.volume_tick().unwrap();
     assert_eq!(pages(&mc)[1], None);
+}
+
+/// All screens have one text size, which has room on the narrowest: it is
+/// measured again as a screen comes, changes and goes, and both are built
+/// again.
+#[test]
+fn the_narrowest_screen_measures_the_text_size() {
+    let (mut mc, core, desk) = two("screens-text-size");
+    let file = mc.settings.file().to_owned();
+    chora_kit::testing::set_system(&mut mc, &file, "appearance.text_size", 150);
+    let narrow = mc.settings.value.zoom();
+    let mut wide = side();
+    wide.size = [2560, 1440];
+    mc.event(Event::OutputChanged { output: wide }).unwrap();
+    let grown = mc.settings.value.zoom();
+    assert!(grown > narrow, "{grown} after {narrow}");
+    mc.event(Event::OutputChanged { output: side() }).unwrap();
+    assert_eq!(mc.settings.value.zoom(), narrow, "it is narrow again");
+    desk.unplug(&mut mc, "side");
+    assert_eq!(mc.settings.value.zoom(), grown, "it went");
+    assert_eq!(pages(&mc), [Some("agenda"), None]);
+    desk.plug(&mut mc, side());
+    assert_eq!(mc.settings.value.zoom(), narrow, "it came");
+    assert!(testing::has(&core.model(), "mc-screen-side"));
+    assert_eq!(pages(&mc), [Some("agenda"), Some("morning")]);
 }
 
 /// A player names the second screen for its full screen: its page goes

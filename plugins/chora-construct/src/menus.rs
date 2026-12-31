@@ -21,7 +21,7 @@ fn over([r, g, b, a]: [f64; 4], ground: [f64; 4]) -> [f64; 4] {
     [mix(r, ground[0]), mix(g, ground[1]), mix(b, ground[2]), 1.0]
 }
 
-fn style(theme: Theme) -> Style {
+fn style(theme: Theme, percent: u16) -> Style {
     let glass = Material::of(theme == Theme::Dark).opaque();
     Style {
         background: glass.strong,
@@ -32,6 +32,7 @@ fn style(theme: Theme) -> Style {
         border: over(glass.edge_out, glass.strong),
         radius: RADIUS,
         words_at: None,
+        percent,
     }
 }
 
@@ -39,7 +40,9 @@ impl Construct {
     /// A command of the launcher or of the power menu in the theme that
     /// shows now ([`menu::themed`]).
     pub(crate) fn themed_menu(&self, command: &str) -> String {
-        let file = style(self.settings.value.theme()).write(PROGRAM);
+        let config = &self.settings.value;
+        let percent = config.common.system.appearance.percent();
+        let file = style(config.theme(), percent).write(PROGRAM);
         let terminal = self.settings.value.terminal();
         menu::themed(PROGRAM, file.as_deref(), &terminal, command)
     }
@@ -55,7 +58,7 @@ mod tests {
     #[test]
     fn the_menus_are_glass_and_read_in_both_themes() {
         for theme in [Theme::Light, Theme::Dark] {
-            let style = style(theme);
+            let style = style(theme, 100);
             assert_eq!(style.background[3], 1.0, "{theme:?}: see-through");
             let rgb = |c: [f64; 4]| [c[0], c[1], c[2]];
             let [row, chosen] = style.selection.map(rgb);
@@ -69,6 +72,6 @@ mod tests {
                 assert!(ratio >= 4.5, "{theme:?}: {what} is {ratio:.2}:1");
             }
         }
-        assert_ne!(style(Theme::Light), style(Theme::Dark));
+        assert_ne!(style(Theme::Light, 100), style(Theme::Dark, 100));
     }
 }

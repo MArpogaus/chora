@@ -21,7 +21,7 @@ use chora_scene::InputMode;
 use std::collections::BTreeMap;
 
 /// The room around everything: at the sides, and at the top and the bottom,
-/// where the bars and the names of the windows are.
+/// where the bars and the names of the windows are, which grow with the text.
 const ROOM: [f64; 2] = [48.0, 120.0];
 /// Where a window is looked at, across and down, and at how many of these
 /// points others may stand before it.
@@ -68,20 +68,21 @@ pub(crate) struct Overview {
 type Solid = (Vec<[f64; 2]>, f64);
 
 /// The pose that looks along `yaw`, down by `pitch`, from as near as all
-/// `solids` are in view with `ROOM` around them, but no nearer than `stand`.
+/// `solids` are in view with `room` around them, but no nearer than `stand`.
 fn stands_back(
     lens: &space::Lens,
     stand: &Pose,
     (yaw, pitch): (f64, f64),
+    room: [f64; 2],
     solids: &[Solid],
 ) -> Pose {
     let ((s, c), (sp, cp)) = (yaw.sin_cos(), pitch.sin_cos());
     let along = [s * cp, sp, c * cp];
     let sides = [
-        ([c, 0.0, -s], (lens.w / 2.0 - ROOM[0]) / lens.focal),
+        ([c, 0.0, -s], (lens.w / 2.0 - room[0]) / lens.focal),
         (
             [-s * sp, cp, -c * sp],
-            (lens.h / 2.0 - ROOM[1]) / lens.focal,
+            (lens.h / 2.0 - room[1]) / lens.focal,
         ),
     ];
     let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -172,7 +173,7 @@ impl Construct {
             faces < EDGE_ON * to[0].hypot(to[1])
         };
         let names: Vec<[[f64; 4]; 2]> = (self.panes.iter())
-            .map(|p| self.name_boxes(pose, p, LARGE_ROOM, true))
+            .map(|p| self.name_boxes(pose, p, LARGE_ROOM * self.zoom(), true))
             .collect();
         let nameless = |k: usize| {
             names[k].iter().all(|name| {
@@ -191,11 +192,12 @@ impl Construct {
     /// windows.
     fn sees_everything(&self, stand: &Pose) -> Pose {
         let solids = self.solids_of_the_room();
+        let room = [ROOM[0], ROOM[1] * self.zoom()];
         let turns = (0..=18_u8).flat_map(|k| [f64::from(k), -f64::from(k)]);
         turns
             .flat_map(|turn| (0..=DOWN).map(move |down| (turn, -f64::from(down))))
             .map(|(turn, down)| (stand.yaw + turn * TURN, down * TURN))
-            .map(|look| stands_back(&self.lens, stand, look, &solids))
+            .map(|look| stands_back(&self.lens, stand, look, room, &solids))
             .min_by_key(|pose| self.hidden_from(pose))
             .unwrap_or(*stand)
     }

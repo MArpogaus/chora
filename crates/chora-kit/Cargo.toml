@@ -37,6 +37,10 @@ name = "launch"
 required-features = ["testing"]
 
 [[test]]
+name = "give_notice"
+required-features = ["testing"]
+
+[[test]]
 name = "notice"
 required-features = ["testing"]
 

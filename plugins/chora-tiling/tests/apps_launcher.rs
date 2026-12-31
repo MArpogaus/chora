@@ -4,9 +4,9 @@
 //! one a single row says so, as the Looks picker does (rtmr2-5).
 #![allow(clippy::unwrap_used, reason = "a failure is a failed test")]
 
-use std::{os::unix::fs::PermissionsExt as _, path::Path, process::Command};
+use std::{path::Path, process::Command};
 
-use chora_kit::testing::{FakeCore, TempDir};
+use chora_kit::testing::{FakeCore, TempDir, stand_ins};
 use chora_scene::{Node, NodeKind, Props};
 
 use serde_json::json;
@@ -50,14 +50,11 @@ fn rows(tag: &str, focus: bool) -> Vec<String> {
 fn rows_in(tag: &str, core: &FakeCore, lang: &str) -> Vec<String> {
     let bin = TempDir::new(&format!("chora-apps-{tag}"));
     std::fs::create_dir_all(&bin).unwrap();
-    for (name, code) in [
+    let fakes = [
         ("fuzzel", r#"cat >"$(dirname "$0")/rows""#),
         ("chora-tiling", "exit 0"),
-    ] {
-        let path = bin.join(name);
-        std::fs::write(&path, format!("#!/bin/sh\n{code}\n")).unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-    }
+    ];
+    stand_ins(&bin, &fakes);
     let flavor = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../flavors/tiling");
     let status = Command::new(env!("CARGO_BIN_EXE_chora-tiling"))
         .args(["--launch", "fuzzel"])

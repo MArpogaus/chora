@@ -24,6 +24,10 @@ use std::{
     time::{Duration, Instant},
 };
 
+use chora_scene::{Event, SurfaceRequest};
+
+use crate::wm::Created;
+
 mod follow;
 pub use follow::follow;
 
@@ -547,6 +551,33 @@ impl Launches {
         entry.note
     }
 
+    /// What an event says about the starts: a new window, as
+    /// [`Self::window`], or one that shows already and comes to the front
+    /// for the person, as that of a program that runs already does. One
+    /// that comes to the front on its own may be the same, more than ten
+    /// seconds after the start: it only explains the end of a program.
+    /// Answers the message to close, if there is one.
+    pub fn hear(&mut self, event: &Event) -> Option<u32> {
+        if let Some(created) = Created::of(event) {
+            return self.window(created.token.as_deref());
+        }
+        match event {
+            Event::SurfaceRequested {
+                request: SurfaceRequest::Activate,
+                asked: true,
+                ..
+            } => self.window(None),
+            Event::SurfaceRequested {
+                request: SurfaceRequest::Activate,
+                ..
+            } => {
+                self.windows += 1;
+                None
+            }
+            _ => None,
+        }
+    }
+
     /// Whether a start is still open: its answer is on the way, its
     /// program runs without a window so far, or it failed and
     /// [`Self::check`] has not said so yet.
@@ -583,8 +614,9 @@ impl Launches {
 
     /// What the programs that wait for a window call for at `now`. A
     /// program that ended with a failure and without a window fails at
-    /// once, unless a window of another start opened meanwhile, which a
-    /// launcher that hands its work to a running instance explains. One
+    /// once, unless a window of another start opened meanwhile, or one
+    /// came to the front, which a launcher that hands its work to a running
+    /// instance explains. One
     /// that ended without a failure fails when no window shows within
     /// [`HAND_OVER`] of its end. A program that runs waits for its window
     /// or its end, however long that takes.
@@ -608,8 +640,8 @@ impl Launches {
                 }
                 return false;
             }
-            if entry.shown
-                && entry.bare_before != bare
+            let handed = entry.gone && crashed && !silent;
+            if (handed || entry.shown && entry.bare_before != bare)
                 && let Some(note) = entry.note.take()
             {
                 changes.push(Change::Done { note: Some(note) });
@@ -1096,6 +1128,36 @@ mod tests {
             [Change::Done { note: Some(12) }]
         );
         assert_eq!(launches.check(seconds(now, 4)), none());
+    }
+
+    /// Writer runs already: its new start hands its work over, ends, and
+    /// the window that shows already comes to the front. That is what the
+    /// person started, so nothing failed. After ten seconds the core counts
+    /// no window as asked for any more. One that comes forward then may be
+    /// that of a chat, so the message stays while the program runs.
+    #[test]
+    fn a_window_that_the_start_brings_forward_ends_the_wait() {
+        for asked in [true, false] {
+            let (mut launches, now) = launches();
+            launches.entries[0].watched = true;
+            let status = StatusFile::create().expect("a status file");
+            std::fs::write(&status.0, "1").unwrap();
+            launches.entries[0].next.status = Some(Arc::new(status));
+            launches.check(seconds(now, 2));
+            launches.noted("t1", 12);
+            launches.hear(&Event::SurfaceRequested {
+                surface: "s1".into(),
+                request: SurfaceRequest::Activate,
+                output: None,
+                asked,
+            });
+            let done = [Change::Done { note: Some(12) }];
+            assert_eq!(launches.check(seconds(now, 3)) == done, asked);
+            launches.entries[0].gone = true;
+            assert_eq!(launches.check(seconds(now, 4)) == done, !asked);
+            assert_eq!(launches.check(seconds(now, 60)), none(), "{asked}");
+            assert!(!launches.open());
+        }
     }
 
     #[test]

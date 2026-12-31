@@ -240,8 +240,8 @@ mod tests {
         core.state.settle_outputs();
         assert_eq!(lit(&core), ["DP-1"]);
         core.state.lid_moved(false);
-        assert!(core.state.outputs.contains(&other));
         assert_eq!(lit(&core), ["DP-1", "eDP-1"]);
+        assert_eq!(core.state.outputs[1].modes(), other.modes());
     }
 
     #[test]

@@ -260,7 +260,7 @@ if has_flavor tiling; then
     export CHORA_FLAVOR_DIR=$repo/flavors/tiling
 fi
 export CHORA_XP_THEME=$repo/flavors/xp/theme
-export XDG_PICTURES_DIR=$dir/pictures XDG_DOCUMENTS_DIR=$dir/Documents XDG_MUSIC_DIR=$dir/Music
+export XDG_PICTURES_DIR=$dir/pictures XDG_DOCUMENTS_DIR=${XDG_DOCUMENTS_DIR:-$dir/Documents} XDG_MUSIC_DIR=$dir/Music
 case ${LC_ALL:-${LANG:-C}} in C | POSIX) export LANG=C.UTF-8 ;; esac
 export CHORA_TEST_ACCEPT_INJECTED_KEYS=${CHORA_TEST_ACCEPT_INJECTED_KEYS:-1}
 unset DBUS_SESSION_BUS_ADDRESS

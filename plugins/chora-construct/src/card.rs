@@ -1,7 +1,7 @@
 //! The settings of every look on a glass card: the rows of
 //! [`chora_kit::rows`], drawn as the start card is. A choice is two words
 //! in a well with the glass of a keycap behind the word that holds, the
-//! volume a line with a knob, the terminal its name between two arrows. The card is the key sheet with other content:
+//! volume a line with a knob, a step its name between two arrows. The card is the key sheet with other content:
 //! it takes and gives the keyboard as that one does. The nodes are made
 //! once per theme; [`paint`] sets what a change moves.
 
@@ -12,6 +12,7 @@ use chora_kit::{
         places::{Places, share, sounding},
     },
     words::{Language, Word},
+    zoom,
 };
 use chora_scene::{Border, Command, Easing, Event, InputMode, PropsUpdate, ipc::ClientError};
 
@@ -165,19 +166,17 @@ fn stepper(look: &Look, row: Row) -> Vec<Command> {
     nodes
 }
 
-/// The updates of the terminal: its name, and the arrows of the steps that
-/// there are.
-fn steps(look: &Look, shown: &Shown) -> Vec<Command> {
-    let row = Row::Terminal;
-    let terminal = &shown.now.terminal;
-    let name = terminal.name();
+/// The updates of a row with steps: the name that holds, and the arrows of
+/// the steps that there are.
+fn steps(look: &Look, row: Row, shown: &Shown) -> Vec<Command> {
+    let name = shown.now.name(row, shown.language);
     let x = PLACES.name(row, look.size(TEXT, name, None)[0]);
     let named = PropsUpdate {
         text: Some(name.to_owned()),
         ..PropsUpdate::at([x, line_top(row)])
     };
     let arrow = |right| PropsUpdate {
-        visible: Some(terminal.step(right).is_some()),
+        visible: Some(shown.now.steps(row, right)),
         ..PropsUpdate::default()
     };
     [("program", named), ("0", arrow(false)), ("1", arrow(true))]
@@ -316,7 +315,9 @@ fn paint(look: &Look, shown: &Shown, glide: Option<f64>) -> Vec<Command> {
         }));
     }
     updates.extend(slider(look, shown));
-    updates.extend(steps(look, shown));
+    let stepped = |row: &Row| row.control(shown.language) == Control::Steps;
+    let stepped = Row::ALL.into_iter().filter(stepped);
+    updates.extend(stepped.flat_map(|row| steps(look, row, shown)));
     updates
 }
 
@@ -410,7 +411,9 @@ impl Construct {
         let Some(list) = self.rows.filter(|_| self.help && self.active) else {
             return Ok(());
         };
-        let out = [self.lens.w, self.lens.h];
+        let need = [PLACES.width, height()].map(|side| side + 2.0 * UNIT);
+        let zoom = zoom::fitting(self.zoom(), need, self.room(1.0));
+        let out = self.room(zoom);
         let mut commands = Vec::new();
         if !self.rt.conn.query(&format!("id:{CARD}"))?.is_empty() {
             commands.push(Command::Remove {
@@ -419,6 +422,7 @@ impl Construct {
             });
         }
         commands.extend(self.fitted(|s| draw(&s.styled(), &s.shown_rows(list), out))?);
+        zoom::enlarge(&mut commands, CARD, zoom);
         if fresh {
             let hidden = PropsUpdate {
                 opacity: Some(0.0),

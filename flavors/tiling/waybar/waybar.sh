@@ -32,7 +32,18 @@
 # beside the panel that chora-tiling started, or the other way round) says so
 # on stderr and ends with 0, so that a session never draws two bars.
 # With a German locale words-de.json gives the bar its fixed words.
+# The clock of waybar stays empty when the locale of the session is not
+# installed, so it gets the locale C then.
 # The clock reads 12 hours when clock.hours of the system settings says so.
+# The bar and its text are as large as appearance.text_size of the system
+# settings says. Where the doors would not fit beside each other on the
+# narrowest output of tiling, also one that comes later, the bar is short: it
+# leaves out the month, which the tooltip of the clock has, the layout and the
+# network, and takes the largest size that fits then (bar_form). The whole bar
+# needs 1280 pixels at 100 percent, and 1400 in German; the short one 955, and
+# 1010 with a battery. The height and each length of the style are times the
+# percent, the hairlines stay, and the icons come from their large files
+# (sized_style).
 # The file waybar.json in chora/tiling of the config directory, when it holds a
 # JSON object, is merged over the config of the flavor, `include` and `output`
 # excepted. The commands of the bar find their scripts in CHORA_FLAVOR_DIR, by
@@ -71,6 +82,70 @@ clock_config() {
     echo '{"clock": {"format": "{0:L%a %d %b} {0:%I:%M %p}"}}'
 }
 
+locale_config() {
+    if command -v locale >/dev/null 2>&1 && [ -n "$(locale 2>&1 >/dev/null)" ]; then
+        echo '{"clock": {"locale": "C"}}'
+    else
+        echo '{}'
+    fi
+}
+
+text_size() {
+    size=$(choractl get appearance.text_size 2>/dev/null)
+    case $size in 125 | 150) echo "$size" ;; *) echo 100 ;; esac
+}
+
+fitting_percent() {
+    fits=$(choractl outputs 2>/dev/null | jq -r --argjson wanted "$wanted" --argjson need "$1" --argjson tiling "${tiling:-[]}" \
+        '[.[] | select(.name as $n | $tiling | index($n)) | .size[0] * 100 / $need | floor] + [$wanted] | [min, 100] | max' 2>/dev/null)
+    echo "${fits:-$wanted}"
+}
+
+bar_form() {
+    case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in de*) need=1400 ;; *) need=1280 ;; esac
+    whole=$(fitting_percent "$need")
+    need=955
+    for battery in /sys/class/power_supply/BAT*; do
+        [ ! -e "$battery" ] || need=1010
+    done
+    if [ "$whole" -lt "$wanted" ]; then
+        echo "$(fitting_percent "$need") short"
+    else
+        echo "$whole whole"
+    fi
+}
+
+size_config() {
+    height="{\"height\": $((32 * ${form% *} / 100))}"
+    case $form in
+    "100 whole") echo '{}' ;;
+    *whole) echo "$height" ;;
+    *) jq -n --argjson height "$height" --argjson clock "$(clock_config)" \
+        '$height + {
+            "modules-left": (["custom/apps", "custom/looks", "custom/sep1", "custom/tags"] + [range(1; 10) | "custom/tag\(.)"]),
+            "modules-right": ["custom/helper", "custom/volume", "battery", "tray", "custom/sep3", "custom/keys", "custom/settings", "custom/power"],
+            clock: {format: (if $clock == {} then "{:L%a %d %H:%M}" else "{0:L%a %d} {0:%I:%M %p}" end)}
+        }' ;;
+    esac
+}
+
+sized_style() {
+    awk -v percent="$1" '{
+        line = percent == 100 ? "" : $0
+        while (match(line, /[0-9]+px/)) {
+            size = substr(line, RSTART, RLENGTH - 2)
+            out = out substr(line, 1, RSTART - 1) (size == 1 ? size : size * percent / 100) "px"
+            line = substr(line, RSTART + RLENGTH)
+        }
+        if (percent != 100) {
+            $0 = out line
+            gsub(/\.svg"\), url/, "@2.svg\"), url")
+        }
+        out = ""
+        print
+    }'
+}
+
 words_config() {
     case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in
     de*) cat "$dir/words-de.json" 2>/dev/null || echo "{}" ;;
@@ -79,12 +154,16 @@ words_config() {
 }
 
 prepare() {
+    wanted=$(text_size)
+    form=$(bar_form)
     jq -n --arg include "$dir/config.jsonc" --argjson outputs "${outputs:-[\"*\"]}" \
-        --argjson clock "$(clock_config)" --argjson words "$(words_config)" --argjson own "$(own_config)" \
-        '$words * $clock * $own + {include: [$include], output: $outputs}' >"$config"
+        --argjson clock "$(clock_config)" --argjson size "$(size_config)" --argjson words "$(words_config)" --argjson own "$(own_config)" \
+        --argjson locale "$(locale_config)" \
+        '$words * $clock * $size * $locale * $own + {include: [$include], output: $outputs}' >"$config"
     # shellcheck disable=SC2174
     mkdir -p -m 700 "$style" "$style/icons"
-    cp "$dir/style.css" "$style/style.css"
+    sized_style "${form% *}" <"$dir/style.css" >"$style/style.css"
+    case $form in *short) echo '#clock { min-width: 0; }' >>"$style/style.css" ;; esac
     from=$dir
     own=${XDG_CONFIG_HOME:-$HOME/.config}/chora/tiling
     made=$pids/theme
@@ -197,8 +276,9 @@ while :; do
         now=$(tiling_outputs) || now=""
         [ -n "$now" ] || continue
         next=$(panel_outputs "$now")
-        if [ -n "$next" ] && [ "$next" != "$outputs" ]; then
-            tiling=$now
+        tiling=$now
+        if { [ -n "$next" ] && [ "$next" != "$outputs" ]; } ||
+            { [ "$wanted" != 100 ] && [ "$(bar_form)" != "$form" ]; }; then
             stop_bar
             bar_ends
             continue 2

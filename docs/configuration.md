@@ -41,6 +41,7 @@ Its settings:
 | Setting | Values | Effect |
 |---------|--------|--------|
 | `appearance.dark` | `true`, `false`, `null` (default) | dark mode: `true` shows the dark variant of every look and `false` the light one, at once; `null` leaves each look to its default, see below |
+| `appearance.text_size` | `100`, `125`, `150`, `null` (default, as `100`) | the size of the text in percent of the own size of each look, at once: the sheets, the bar, the launcher and the title bars of xp grow with it. What has no room on a small screen takes the largest size that fits. So on a small screen the list of all keys grows only as far as all its rows fit. A foot that a look starts has its letters in that size: the font that the look, or else `foot.ini`, names, times the percent. A terminal that is open keeps its size, and another terminal than foot has its own. GTK programs have a size of their own too: `gsettings set org.gnome.desktop.interface text-scaling-factor 1.25`, for every desktop of the account |
 | `clock.hours` | `12`, `24`, `null` (default) | the clocks of every look read `3:05 PM` or `15:05`, at once; `null` leaves each look to its own format: xp 12 hours, the others 24 |
 | `display.scales` | the scale of a screen in percent, from 10 to 1000, by its name; `{}` (default) | each look gives a screen its scale at the start and when its cable comes back; a screen without one keeps the scale that it has. A kanshi profile that names a scale sets it too, so use one of the two |
 | `effects.motion` | `true`, `false`, `null` (default) | `false`: no window wobbles, pours into its button, glides to its place or fades, and no text of mc writes itself; `true` and `null` leave each look its own `effects` |
@@ -102,7 +103,9 @@ card, mc in its margin column. `Up` and `Down` choose a row, `Left` and
 `Right` change it, `Enter` takes the other word or the next program or
 mutes, `Esc` or the same
 key closes them; the pointer takes a word or a place on the track of the
-volume, and in tiling and the construct the button Mute beside it. A change is saved in `settings.yaml` and every look follows at once;
+volume, and in tiling and the construct the button Mute beside it. A change is saved
+in `settings.yaml` and every look follows at once; one that cannot be saved,
+for example on a full disk, does not apply, and a notice says why;
 the microphone is not in that file, which a helper can change.
 
 xp keeps the dialogs of XP: there `Super+comma` opens the Control Panel, and
@@ -403,7 +406,9 @@ above a fullscreen window when it was raised after it. A tile that is
 raised over a fullscreen window ends the fullscreen, and a new tile puts a
 maximized window back into the tiles. The dialog
 of a window, as the one that asks for a file, floats from the start and
-stays above that window, also when a click raises the window. A click or a
+stays above that window, also when a click raises the window. A window that cannot change its
+size, as some small questions, floats from the start too, and stays so when it can later;
+the key of floating makes it a tile. A click or a
 binding raises the window that it focuses, and so does `MOD+m` for the
 window with the focus; the focus that follows the pointer raises nothing.
 The max, fullscreen and magnifier layouts show the tile that had the focus
@@ -2167,8 +2172,11 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   modules that need no IPC of sway, in the words of a person: the tags of
   the output, the clock, the volume, the network (`Connected`, the name of
   a wireless network or `Offline`, with the address in its tooltip), the
-  battery and the tray. In a session with a German locale
-  `waybar/words-de.json` gives its fixed words. The hidden module `custom/tags` runs `waybar/tags.sh`,
+  battery and the tray. In a large text size that has no room for all of
+  them it leaves out the month, which the tooltip of the clock has, the
+  layout and the network. In a session with a German locale
+  `waybar/words-de.json` gives its fixed words. Without the locale of the session on the
+  machine the clock has English words. The hidden module `custom/tags` runs `waybar/tags.sh`,
   which asks `choractl call tiling get_tags` once and lets `jq` with
   `waybar/tags.jq` write a line for each of the nine tag modules, with the number and a class: `current` for a shown tag, also when empty,
   `occupied`, `empty`, and `urgent` besides; a `current` tag on a screen that is not the one in use is `away`. The classes carry no markup;
@@ -2462,7 +2470,7 @@ a notification server it writes the same words to its log:
   timer ends the wait for it. A program that opens in less than 2 seconds
   shows no balloon. A program that ends with an error before its window
   shows gets "Cannot open NAME" at once, unless a window of another start
-  opened meanwhile: a launcher such as `xdg-open` or a browser may hand
+  opened or an open window came to the front meanwhile: a launcher such as `xdg-open` or a browser may hand
   its work to a program that runs already, and exit. A program that ends
   without an error may have done that too, so it has 30 seconds after its
   end to show a window, or the same balloon says that it ended without
@@ -2792,8 +2800,10 @@ it. Cancel and the close button close it without a change:
 - **Screen Saver** shows the monitor and XP's controls, all gray:
   `chora-xp` has no screen saver and no power settings.
 - **Appearance** shows a sample with an inactive window, an active
-  window and a message box on the color of the desktop. The style, the
-  color scheme and the font size are gray, as is Advanced. Effects opens
+  window and a message box on the color of the desktop. Font size is
+  `appearance.text_size`, the text size of every look, under the names of
+  XP: Normal (100), Large Fonts (125) and Extra Large Fonts (150). The
+  style, the color scheme and Advanced are gray. Effects opens
   a small dialog with check boxes. "Animate windows" is `effects.motion`,
   the motion of the windows in every look; without it the two boxes under
   it are gray, the wobbly windows and the magic lamp, which are the

@@ -10,7 +10,6 @@ use super::{Change, Launches};
 use crate::{
     conn::Conn,
     notice::{self, Notice, Urgency},
-    wm::Created,
 };
 
 /// The time between two looks at the start.
@@ -33,19 +32,17 @@ pub fn follow(
     (name, token): (String, Option<String>),
     row: bool,
 ) -> Result<(), ClientError> {
-    conn.listen(&["surface.created"])?;
+    conn.listen(&["surface.created", "surface.requested"])?;
     let mut note = None;
     let mut handed = None;
     let mut changes = Vec::from_iter(launches.run(command, (name, token), Instant::now()));
     loop {
-        changes.extend(launches.collect());
-        changes.extend(launches.check(Instant::now()));
-        for change in changes.drain(..) {
-            say(conn, &mut note, (&change, row));
-            if matches!(change, Change::Failed { .. }) {
-                crate::launcher::tell_no_window(conn);
-            }
-        }
+        tell(
+            conn,
+            (launches, &mut note),
+            std::mem::take(&mut changes),
+            row,
+        );
         let ended = !launches.waits();
         if ended && !(row && launches.open()) {
             break;
@@ -53,12 +50,31 @@ pub fn follow(
         if ended && *handed.get_or_insert_with(|| has_window(conn, command)) {
             break;
         }
-        if let Some(created) = (conn.next_event_timeout(LOOK)?).and_then(|e| Created::of(&e)) {
-            launches.window(created.token.as_deref());
+        if let Some(event) = conn.next_event_timeout(LOOK)? {
+            launches.hear(&event);
         }
     }
     clear(conn, &mut note);
     Ok(())
+}
+
+/// Says `changes` and what became of the start since the last look.
+fn tell(
+    conn: &mut Conn,
+    (launches, note): (&mut Launches, &mut Option<u32>),
+    mut changes: Vec<Change>,
+    row: bool,
+) {
+    changes.extend(launches.collect());
+    changes.extend(launches.check(Instant::now()));
+    for change in changes {
+        say(conn, note, (&change, row));
+        match (&change, &*note) {
+            (Change::Failed { .. }, _) => crate::launcher::tell_no_window(conn),
+            (Change::Starting { token, .. }, Some(id)) => launches.noted(token, *id),
+            _ => {}
+        }
+    }
 }
 
 /// Whether a window of the program of `command` shows: its app id holds
@@ -108,8 +124,45 @@ fn clear(conn: &mut Conn, note: &mut Option<u32>) {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use std::sync::Arc;
+
+    use serde_json::json;
+
+    use super::{super::Answer, *};
     use crate::testing::FakeCore;
+
+    /// The window of a slow program came without the token of its start, as
+    /// that of an X11 program does, and the message stayed on the screen
+    /// for as long as the program ran.
+    #[test]
+    fn a_window_without_a_token_ends_the_message_of_a_slow_start() {
+        let core = FakeCore::start();
+        core.answer_with(notice::SHOW, json!({"id": 7}));
+        let calls = core.record(|_, params| {
+            let method = params["method"].as_str()?;
+            method.starts_with("notify.").then(|| method.to_owned())
+        });
+        let mut rt: crate::runtime::Runtime<()> = core.runtime(crate::launcher::CLIENT);
+        let me = Answer {
+            token: "t-1".into(),
+            pid: Some(std::process::id()),
+            unit: None,
+        };
+        let mut launches = Launches::with_starter(Arc::new(move |_, _| Some(me.clone())));
+        let start = ("Slow".to_owned(), None);
+        let long_ago = Instant::now()
+            .checked_sub(super::super::SHOW_AFTER)
+            .unwrap();
+        assert_eq!(launches.run("true", start, long_ago), None);
+        let mut note = None;
+        while note.is_none() {
+            tell(&mut rt.conn, (&mut launches, &mut note), Vec::new(), true);
+        }
+        launches.window(None);
+        tell(&mut rt.conn, (&mut launches, &mut note), Vec::new(), true);
+        assert_eq!(*calls.lock().unwrap(), [notice::SHOW, notice::CLOSE]);
+        assert!(launches.waits(), "the program runs on");
+    }
 
     /// A look waited a minute for the window of a program that did not
     /// start, and took the next window of any other for it.

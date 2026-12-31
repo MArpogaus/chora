@@ -3,7 +3,7 @@
 //! is (rpt2-2, rpt3-4).
 #![allow(clippy::unwrap_used, reason = "a failure is a failed test")]
 
-use std::{os::unix::fs::PermissionsExt as _, path::Path, process::Command};
+use std::{path::Path, process::Command};
 
 use chora_kit::testing::{FakeCore, TempDir};
 use chora_scene::{Node, NodeKind, Props};
@@ -15,11 +15,7 @@ use serde_json::json;
 fn stand_ins(name: &str, fakes: &[(&str, &str)]) -> TempDir {
     let dir = TempDir::new(&format!("chora-picker-{name}"));
     std::fs::create_dir_all(&dir).unwrap();
-    for (fake, code) in fakes {
-        let path = dir.join(fake);
-        std::fs::write(&path, format!("#!/bin/sh\n{code}\n")).unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-    }
+    chora_kit::testing::stand_ins(&dir, fakes);
     dir
 }
 

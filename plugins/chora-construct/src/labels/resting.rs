@@ -41,7 +41,9 @@ impl Construct {
         let name = self.pane_title(k);
         let b = self.screen_box_of(&self.panes[k]);
         let seen = b[2].min(self.lens.w) - b[0].max(0.0);
-        let cap = (seen - 2.0 * CLEAR).clamp(0.0, WIDEST).floor();
+        let cap = (seen - 2.0 * CLEAR)
+            .clamp(0.0, WIDEST * self.zoom())
+            .floor();
         let (shown, width) = self.cut_name(&name, ROLE, cap);
         if !hud::names(&name, &shown) {
             return None;
@@ -57,7 +59,8 @@ impl Construct {
         let ink = self.glass_now().text;
         let group = PropsUpdate {
             input: Some(InputMode::Pass),
-            ..PropsUpdate::at([at[0], at[1]])
+            transform: Some(chora_kit::zoom::at([at[0], at[1]], self.zoom())),
+            ..PropsUpdate::default()
         };
         let text = PropsUpdate {
             color: Some(ink),

@@ -97,12 +97,27 @@ fn windows_cascade_and_wrap() {
     let area = [0, 0, 1280, 770];
     let mut place = |size| {
         let turn = places.turn();
-        places.place(turn, size, area, 88)
+        places.place(turn, size, area, [88, 30])
     };
     assert_eq!(place([600, 400]), [112, 24]);
     assert_eq!(place([600, 400]), [142, 54]);
     assert_eq!(place([600, 700]), [112, 24]);
     assert_eq!(place([600, 400]), [142, 54]);
+}
+
+/// In a large text size a window lay over half of the title bar below it.
+#[test]
+fn each_window_leaves_the_title_below_it_free() {
+    for percent in [100, 125, 150] {
+        let title = Frame::Window.sized(percent).title();
+        let mut places = Places::default();
+        let tops = [0; 3].map(|_| {
+            let turn = places.turn();
+            places.place(turn, [600, 400], [0, 0, 1280, 770], [88, title])[1]
+        });
+        assert_eq!(tops, [24, 24 + title, 24 + 2 * title], "{percent}");
+    }
+    assert_eq!(Frame::Window.sized(100).title(), 30);
 }
 
 /// A window as tall as the screen has no room for a step down, and one as
@@ -115,7 +130,7 @@ fn windows_that_fill_one_side_step_along_the_other() {
         let mut places = Places::default();
         [0; 3].map(|_| {
             let turn = places.turn();
-            places.place(turn, size, area, 88)
+            places.place(turn, size, area, [88, 30])
         })
     };
     assert_eq!(steps([600, 740]), [[112, 24], [142, 24], [172, 24]]);
@@ -129,9 +144,9 @@ fn windows_start_right_of_the_icons_of_their_area() {
     let area = [0, 0, 1280, 770];
     let mut places = Places::default();
     let turn = places.turn();
-    assert_eq!(places.place(turn, [600, 400], area, 0), [24, 24]);
+    assert_eq!(places.place(turn, [600, 400], area, [0, 30]), [24, 24]);
     let turn = places.turn();
-    assert_eq!(places.place(turn, [600, 400], area, 168), [222, 54]);
+    assert_eq!(places.place(turn, [600, 400], area, [168, 30]), [222, 54]);
 }
 
 #[test]
@@ -139,8 +154,8 @@ fn windows_cascade_in_the_order_in_which_they_came() {
     let mut places = Places::default();
     let area = [0, 0, 1280, 770];
     let (first, second) = (places.turn(), places.turn());
-    assert_eq!(places.place(second, [600, 400], area, 88), [142, 54]);
-    assert_eq!(places.place(first, [600, 400], area, 88), [112, 24]);
+    assert_eq!(places.place(second, [600, 400], area, [88, 30]), [142, 54]);
+    assert_eq!(places.place(first, [600, 400], area, [88, 30]), [112, 24]);
 }
 
 #[test]
@@ -148,7 +163,7 @@ fn a_huge_window_starts_at_the_corner() {
     let mut places = Places::default();
     let turn = places.turn();
     assert_eq!(
-        places.place(turn, [2000, 1000], [10, 20, 1280, 770], 88),
+        places.place(turn, [2000, 1000], [10, 20, 1280, 770], [88, 30]),
         [10, 20]
     );
 }

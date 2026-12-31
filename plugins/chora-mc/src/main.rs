@@ -518,6 +518,8 @@ struct Mc {
     printed: notices::Printed,
     /// How far the page of a scene scrolled down, by scene.
     scroll: BTreeMap<String, f64>,
+    /// The height of a line in which the pages scrolled.
+    scrolled_in: f64,
     /// The steps of the wheel over the volume door.
     wheel: chora_kit::wheel::Wheel,
 }
@@ -686,6 +688,7 @@ impl Mc {
             asked: None,
             printed: notices::Printed::default(),
             scroll: BTreeMap::new(),
+            scrolled_in: 0.0,
             wheel: chora_kit::wheel::Wheel::default(),
         };
         mc.keep_texts();
@@ -973,6 +976,7 @@ impl Plugin for Mc {
 
     fn settings_changed(&mut self) -> Result<(), RpcError> {
         let plain = std::mem::replace(&mut self.shaders, Shaders::On) == Shaders::Dropped;
+        self.measure_room();
         self.keep_texts();
         let contents = &self.settings.value.contents;
         (self.put).retain(|r| (r.content.as_ref()).is_some_and(|c| contents.contains_key(c)));
@@ -1171,7 +1175,7 @@ impl Mc {
     /// claim only if mc's is not the whole output (review 2.10).
     fn work_area(&self, [x, y, w, h]: [f64; 4]) -> [f64; 4] {
         let config = &self.settings.value;
-        let line = |r| config.regions.get(r).size * config.scale.baseline;
+        let line = |r| config.regions.get(r).size * config.scale().baseline;
         let (head, foot) = (line(Region::Header), line(Region::Footer));
         [x, y + head, w, (h - head - foot).max(0.0)]
     }
@@ -2300,7 +2304,7 @@ mod tests {
         assert_eq!(door_items(&mc, &first), doors, "the doors stay");
         let rect = mc.chat_slot().expect("the chat has a box");
         let column = mc.boxes_of(&first)[&crate::region::Region::Right];
-        let baseline = mc.settings.value.scale.baseline;
+        let baseline = mc.settings.value.scale().baseline;
         assert!(
             rect[1] + rect[3] + 2.0 * baseline <= column[1] + column[3],
             "the chat ends above the doors"
@@ -2319,7 +2323,7 @@ mod tests {
         mc.event(chat_event("assistant", true, "test")).unwrap();
         let rect = mc.chat_slot().expect("the chat has a box");
         let column = mc.boxes_of("agenda")[&crate::region::Region::Right];
-        let baseline = mc.settings.value.scale.baseline;
+        let baseline = mc.settings.value.scale().baseline;
         assert!(
             rect[1] + rect[3] + 2.0 * baseline <= column[1] + column[3],
             "the chat {rect:?} ends above the doors of {column:?}"
@@ -2370,7 +2374,7 @@ mod tests {
             let told = last().expect("the host knows the place")["data"].clone();
             let text = mc.geometry("agenda").unwrap().text;
             let footer = mc.boxes_of("agenda")[&crate::region::Region::Footer];
-            let baseline = mc.settings.value.scale.baseline;
+            let baseline = mc.settings.value.scale().baseline;
             let high = told["rect"][3].as_f64().unwrap();
             let rect = [text[0], text[1], text[2], high];
             assert_eq!(told, json!({"output": "test", "rect": rect}));

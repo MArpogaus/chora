@@ -20,7 +20,7 @@
 use std::path::PathBuf;
 
 use crate::settings::{File, Settings, Store};
-use chora_scene::Event;
+use chora_scene::{Event, ipc::RpcError};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -34,16 +34,20 @@ pub const EVENT: &str = "setting.changed";
 pub const NAME: &str = "settings";
 
 /// The default file: every setting unset.
-const DEFAULT: &str = "appearance:\n  dark: null\nclock:\n  hours: null\ndisplay:\n  scales: {}\neffects:\n  motion: null\nprograms:\n  terminal: null\n";
+const DEFAULT: &str = "appearance:\n  dark: null\n  text_size: null\nclock:\n  hours: null\ndisplay:\n  scales: {}\neffects:\n  motion: null\nprograms:\n  terminal: null\n";
 
 /// The scales that the core takes, in percent.
 const SCALES: std::ops::RangeInclusive<u32> = 10..=1000;
 
 /// Every setting: its key, and what it is with the values that it takes.
-pub const KEYS: [(&str, &str); 5] = [
+pub const KEYS: [(&str, &str); 6] = [
     (
         "appearance.dark",
         "dark mode: true for dark, false for light, null for the theme of each look",
+    ),
+    (
+        "appearance.text_size",
+        "the size of the text of every look in percent: 100, 125, 150, null for 100",
     ),
     (
         "clock.hours",
@@ -62,6 +66,9 @@ pub const KEYS: [(&str, &str); 5] = [
         "the command of the terminal program, such as kitty; null for the terminal of each look",
     ),
 ];
+
+/// The text sizes, in percent of the own size of a look.
+pub const TEXT_SIZES: [u16; 3] = [100, 125, 150];
 
 /// The settings of the system.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
@@ -82,6 +89,22 @@ pub struct System {
     /// Which programs the looks start.
     #[serde(default)]
     pub programs: Programs,
+}
+
+impl System {
+    /// [`Programs::terminal`], with the letters of foot in the text size
+    /// of the person.
+    #[must_use]
+    pub fn terminal(&self, own: &str) -> String {
+        crate::terminal::sized(&self.programs.terminal(own), self.appearance.percent())
+    }
+
+    /// [`Programs::shell`], with the letters of foot in the text size of
+    /// the person.
+    #[must_use]
+    pub fn shell(&self, own: &str) -> String {
+        crate::terminal::sized(&self.programs.shell(own), self.appearance.percent())
+    }
 }
 
 /// Which programs the looks start.
@@ -128,6 +151,24 @@ pub struct Appearance {
     /// own settings. A look without a dark variant (xp) keeps its look.
     #[serde(default)]
     pub dark: Option<bool>,
+    /// The size of the text in percent, one of [`TEXT_SIZES`]; unset
+    /// (`null`), each look keeps its own size, which is 100.
+    #[serde(default)]
+    pub text_size: Option<u16>,
+}
+
+impl Appearance {
+    /// The size of the text in percent.
+    #[must_use]
+    pub fn percent(&self) -> u16 {
+        self.text_size.unwrap_or(TEXT_SIZES[0])
+    }
+
+    /// The size of the text as a factor, for [`crate::zoom`].
+    #[must_use]
+    pub fn zoom(&self) -> f64 {
+        f64::from(self.percent()) / 100.0
+    }
 }
 
 /// How the screens show.
@@ -223,6 +264,12 @@ impl Settings for System {
         if let Some(hours) = self.clock.hours.filter(|hours| ![12, 24].contains(hours)) {
             return Err(format!("clock.hours: {hours} is not 12 or 24"));
         }
+        let sizes = |size: &u16| !TEXT_SIZES.contains(size);
+        if let Some(size) = self.appearance.text_size.filter(sizes) {
+            return Err(format!(
+                "appearance.text_size: {size} is not 100, 125 or 150"
+            ));
+        }
         if let Some((name, scale)) = (self.display.scales.iter()).find(|(_, s)| !SCALES.contains(s))
         {
             return Err(format!(
@@ -273,7 +320,7 @@ pub fn get(key: Option<&str>) -> Result<Value, String> {
 /// The key is unknown, the value is wrong, the file is broken or cannot
 /// be written; the file stays.
 pub fn set(key: &str, value: Value) -> Result<Value, String> {
-    set_at(path()?, key, value)
+    set_at(path()?, key, value).map_err(|err| err.message)
 }
 
 /// The settings of the file `settings.yaml` in the folder of `file`, which
@@ -290,7 +337,7 @@ pub fn load_beside(file: &std::path::Path) -> System {
 /// # Errors
 ///
 /// As for [`set`].
-pub fn set_beside(file: &std::path::Path, key: &str, value: Value) -> Result<Value, String> {
+pub fn set_beside(file: &std::path::Path, key: &str, value: Value) -> Result<Value, RpcError> {
     set_at(beside(file), key, value)
 }
 
@@ -315,20 +362,19 @@ fn get_at(system: &System, key: Option<&str>) -> Result<Value, String> {
         .ok_or_else(|| unknown(key))
 }
 
-fn set_at(path: PathBuf, key: &str, value: Value) -> Result<Value, String> {
+fn set_at(path: PathBuf, key: &str, value: Value) -> Result<Value, RpcError> {
     let names: Vec<&str> = key.split('.').collect();
     if names.iter().any(|n| n.is_empty()) {
-        return Err(unknown(key));
+        return Err(RpcError::rejected(unknown(key)));
     }
-    let mut file = File::<System>::load(path, DEFAULT)?;
-    get_at(&file.value, Some(key))?;
+    let mut file = File::<System>::load(path, DEFAULT).map_err(RpcError::rejected)?;
+    get_at(&file.value, Some(key)).map_err(RpcError::rejected)?;
     let change = names.iter().rev().fold(value, |inner, name| {
         Value::Object(Map::from_iter([((*name).to_owned(), inner)]))
     });
-    file.set(change)
-        .and_then(|_| file.save())
-        .map_err(|e| e.message)?;
-    get_at(&file.value, Some(key))
+    file.set(change)?;
+    file.save()?;
+    get_at(&file.value, Some(key)).map_err(RpcError::rejected)
 }
 
 /// The params of `events.emit` that tell the looks of a change.
@@ -390,13 +436,21 @@ mod tests {
         assert_eq!(system.appearance.dark, Some(true));
         assert_eq!(
             get_at(&system, None).unwrap(),
-            json!({"appearance": {"dark": true}, "clock": {"hours": null}, "display": {"scales": {}}, "effects": {"motion": null}, "programs": {"terminal": null}})
+            json!({"appearance": {"dark": true, "text_size": null}, "clock": {"hours": null}, "display": {"scales": {}}, "effects": {"motion": null}, "programs": {"terminal": null}})
         );
         assert_eq!(
             set_at(path.clone(), "appearance.dark", Value::Null).unwrap(),
             Value::Null
         );
         assert_eq!(load_at(path).appearance.dark, None);
+    }
+
+    /// The cause of a failed save goes on, for the notice.
+    #[test]
+    fn a_failed_save_names_the_error_of_the_system() {
+        let path = PathBuf::from("/proc/chora/settings.yaml");
+        let err = set_at(path, "appearance.dark", json!(true)).unwrap_err();
+        assert_eq!(err.data, Some(json!({"os_error": libc::ENOENT})));
     }
 
     #[test]
@@ -429,10 +483,34 @@ mod tests {
     }
 
     #[test]
+    fn the_text_has_three_sizes_and_is_100_percent_without_one() {
+        let (_dir, path) = file("system-text");
+        assert_eq!(System::default().appearance.percent(), 100);
+        for size in TEXT_SIZES {
+            let kept = set_at(path.clone(), "appearance.text_size", json!(size));
+            assert_eq!(kept, Ok(json!(size)));
+        }
+        let err = set_at(path.clone(), "appearance.text_size", json!(110)).unwrap_err();
+        assert!(err.message.contains("100, 125 or 150"), "{err}");
+        assert_eq!(load_at(path).appearance.percent(), 150, "the file stays");
+    }
+
+    #[test]
+    fn the_terminal_of_every_look_has_the_text_size_of_the_person() {
+        let own = "foot -o font=Mono:size=8";
+        let mut system = System::default();
+        assert_eq!(system.terminal(own), own);
+        system.appearance.text_size = Some(150);
+        assert_eq!(system.terminal(own), "foot -o font=Mono:size=12");
+        assert_eq!(system.shell(own), "foot -o font=Mono:size=12");
+        assert_eq!(system.shell("htop"), "htop");
+    }
+
+    #[test]
     fn an_empty_terminal_is_refused() {
         let (_dir, path) = file("system-terminal");
         let err = set_at(path.clone(), "programs.terminal", json!(" ")).unwrap_err();
-        assert!(err.contains("empty"), "{err}");
+        assert!(err.message.contains("empty"), "{err}");
         let set = set_at(path, "programs.terminal", json!("kitty"));
         assert_eq!(set, Ok(json!("kitty")));
     }
@@ -442,7 +520,7 @@ mod tests {
         let (_dir, path) = file("system-wrong");
         set_at(path.clone(), "appearance.dark", json!(false)).unwrap();
         let err = set_at(path.clone(), "appearance.darkness", json!(true)).unwrap_err();
-        assert!(err.contains("appearance.dark"), "{err}");
+        assert!(err.message.contains("appearance.dark"), "{err}");
         assert!(set_at(path.clone(), "appearance", json!(true)).is_err());
         assert!(set_at(path.clone(), "appearance.dark", json!("yes")).is_err());
         assert!(set_at(path.clone(), "", json!(true)).is_err());
@@ -464,7 +542,7 @@ mod tests {
             assert_eq!(kept, Ok(json!(hours)));
         }
         let err = set_at(path.clone(), "clock.hours", json!(13)).unwrap_err();
-        assert!(err.contains("12 or 24"), "{err}");
+        assert!(err.message.contains("12 or 24"), "{err}");
         assert_eq!(load_at(path).clock.hours, Some(24), "the file stays");
     }
 
@@ -477,7 +555,12 @@ mod tests {
             set(json!({"DP-1": 125})),
             Ok(json!({"DP-1": 125, "eDP-1": 150}))
         );
-        assert!(set(json!({"DP-1": 5})).unwrap_err().contains("DP-1: 5"));
+        assert!(
+            set(json!({"DP-1": 5}))
+                .unwrap_err()
+                .message
+                .contains("DP-1: 5")
+        );
         assert_eq!(set(json!({"DP-1": null})), Ok(json!({"eDP-1": 150})));
         assert_eq!(set(Value::Null), Ok(json!({})));
     }

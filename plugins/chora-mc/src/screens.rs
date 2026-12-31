@@ -534,8 +534,11 @@ impl Mc {
             .find(|set| !used(set))
             .unwrap_or(2);
         self.others.push(screen);
-        if self.first_main.as_ref() == Some(&name) {
+        let main = self.first_main.as_ref() == Some(&name);
+        if main {
             self.set_main(&name);
+        }
+        if self.measure_room() || main {
             return self.build();
         }
         self.raise_screen(&name)
@@ -621,6 +624,9 @@ impl Mc {
         if was_main {
             let next = self.output.as_ref().map(|o| o.name.clone());
             self.set_main(&next.unwrap_or_default());
+        }
+        if self.measure_room() || was_main {
+            self.apply(razed)?;
             self.build()?;
             return self.keys_after_drop(hand && !foreign);
         }
@@ -832,7 +838,9 @@ impl Mc {
         };
         let same = *known == output;
         *known = output;
-        if main {
+        if self.measure_room() {
+            self.build()
+        } else if main {
             self.build_screens(false)
         } else if same {
             Ok(())

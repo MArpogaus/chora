@@ -8,6 +8,7 @@ use chora_kit::{
     actions::System,
     keysheet,
     wm::open::{Kind, Surface},
+    zoom::{enlarge, fitting},
 };
 use chora_scene::{Command, Event, PropsUpdate, ipc::ClientError};
 
@@ -96,8 +97,8 @@ impl Tiling {
 
     /// Takes the colours of the theme and writes the files of the flavor
     /// that carry them; `reload` asks the panel to read its style again,
-    /// which it must when the colours or the hours of the clock changed
-    /// under it, and the wallpaper
+    /// which it must when the colours, the hours of the clock or the text
+    /// size changed under it, and the wallpaper
     /// to start again when the scheme changed. A panel or wallpaper that
     /// `waybar.sh` or `wallpaper.sh` runs gets `SIGUSR2`, else the unit is
     /// reloaded or restarted; without a user manager there is nothing
@@ -106,9 +107,11 @@ impl Tiling {
         let dark = self.settings.value.common.system.appearance.dark;
         let scheme = theme::scheme(dark, self.system);
         let colors = self.settings.value.look.palette.over(scheme);
-        let hours = self.settings.value.common.system.clock.hours;
-        let changed = colors != self.colors || hours != self.hours;
-        self.hours = hours;
+        let system = &self.settings.value.common.system;
+        let percent = system.appearance.percent();
+        let bar = (system.clock.hours, percent);
+        let changed = colors != self.colors || bar != self.bar_reads;
+        self.bar_reads = bar;
         let new_scheme = scheme != self.scheme;
         self.theme_check = dark
             .is_none()
@@ -121,7 +124,7 @@ impl Tiling {
         let Some(dir) = theme::default_dir() else {
             return;
         };
-        if let Err(err) = theme::apply(&dir, &self.settings.value.look.palette, scheme) {
+        if let Err(err) = theme::apply(&dir, &self.settings.value.look.palette, scheme, percent) {
             crate::log::log_warn!("chora-tiling: the files of the theme: {err}");
             return;
         }
@@ -328,7 +331,7 @@ impl Tiling {
         word: &str,
         time: std::time::Duration,
     ) -> Result<(), ClientError> {
-        let Some((output, size)) = self.wm.current_output() else {
+        let Some((output, size, zoom)) = self.sheet_room([1.0; 2]) else {
             return Ok(());
         };
         let mut commands = Vec::new();
@@ -344,25 +347,37 @@ impl Tiling {
             word,
             &self.colors,
         ));
+        enlarge(&mut commands, keys::CHIP, zoom);
         self.chip_until = Some(std::time::Instant::now() + time);
         if self.apply_report(commands)? {
             let guess = keys::guess(word);
-            let measured = self.measured(&format!("{}-word", keys::CHIP));
+            let measured = self.measured(&format!("{}-word", keys::CHIP), zoom);
             let animate = self.wm.config.animates();
             self.apply(keys::chip_fit(size, measured.unwrap_or(guess), animate))?;
         }
         Ok(())
     }
 
-    /// The size that the renderer gave a text node, in logical pixels.
-    pub(super) fn measured(&mut self, id: &str) -> Option<[f64; 2]> {
+    /// The current output for a sheet that needs `need` of it: its name, its
+    /// size in the units of the sheet, and how many times its own size the
+    /// sheet shows, by the text size of the person.
+    pub(super) fn sheet_room(&self, need: [f64; 2]) -> Option<(String, [f64; 2], f64)> {
+        let (output, size) = self.wm.current_output()?;
+        let wanted = self.settings.value.common.system.appearance.zoom();
+        let zoom = fitting(wanted, need, size);
+        Some((output, size.map(|side| side / zoom), zoom))
+    }
+
+    /// The size that the renderer gave a text node, in the units of a sheet
+    /// that shows `zoom` times its own size.
+    pub(super) fn measured(&mut self, id: &str, zoom: f64) -> Option<[f64; 2]> {
         let nodes = self.query(&format!("id:{id}")).ok()?;
         let rect = nodes
             .first()
             .and_then(|n| n["rects"].as_object())
             .and_then(|r| r.values().next())
             .and_then(Value::as_array);
-        rect.and_then(|r| Some([r.get(2)?.as_f64()?, r.get(3)?.as_f64()?]))
+        rect.and_then(|r| Some([r.get(2)?.as_f64()? / zoom, r.get(3)?.as_f64()? / zoom]))
     }
 
     /// Takes the chip away when its time is up.
@@ -383,14 +398,17 @@ impl Tiling {
             return self.hide_sheets();
         }
         self.hide_sheets()?;
-        let Some((output, size)) = self.wm.current_output() else {
-            return Ok(());
-        };
         let lang = chora_kit::words::Language::of_session();
         let rows = keys::rows(&self.wm.config, lang);
-        let commands = keys::key_list(&format!("screen:{output}"), size, &rows, &self.colors, lang);
+        let need = keys::needs(keys::least(&rows));
+        let Some((output, size, zoom)) = self.sheet_room(need) else {
+            return Ok(());
+        };
+        let parent = format!("screen:{output}");
+        let mut commands = keys::key_list(&parent, size, &rows, &self.colors, lang);
+        enlarge(&mut commands, keys::KEYS, zoom);
         if self.apply_report(commands)? {
-            let fit = self.key_list_fit(size);
+            let fit = self.key_list_fit(size, zoom);
             if !fit.is_empty() {
                 self.apply(fit)?;
             }
@@ -417,36 +435,40 @@ impl Tiling {
         Ok(())
     }
 
-    /// Draws the open sheet anew in the middle of an output that has another
-    /// size.
-    pub(super) fn place_sheets(&mut self) -> Result<(), ClientError> {
-        if self.keys_open() {
-            self.toggle_keys()?;
-            self.toggle_keys()?;
-        }
-        self.place_card()
-    }
-
     /// Draws the open sheet again in the colours and the words of now.
     pub(super) fn redraw_sheets(&mut self) -> Result<(), ClientError> {
         if self.keys_open() {
             self.toggle_keys()?;
             self.toggle_keys()?;
         }
-        self.paint_card()
+        self.redraw_card()
+    }
+
+    /// Draws the open sheets and the buttons of the windows anew in another
+    /// text size than that of the `old` settings of the system; another
+    /// change only paints the card.
+    pub(super) fn follow_size(
+        &mut self,
+        old: &chora_kit::system::System,
+    ) -> Result<(), ClientError> {
+        if old.appearance.percent() == self.wm.config.common.system.appearance.percent() {
+            return self.paint_card();
+        }
+        let look = self.close_look();
+        let buttons = self.sent.values().map(|p| crate::closer::resize(p, &look));
+        let buttons = buttons.collect();
+        self.apply(buttons)?;
+        self.redraw_sheets()
     }
 
     /// The updates that make the panel of the key list as wide as the
     /// longest word that the renderer drew; none when it reports nothing.
-    pub(super) fn key_list_fit(&mut self, output: [f64; 2]) -> Vec<Command> {
+    /// The list shows `zoom` times its own size.
+    pub(super) fn key_list_fit(&mut self, output: [f64; 2], zoom: f64) -> Vec<Command> {
         let rect = |node: &Value| {
             let r = node["rects"].as_object()?.values().next()?.as_array()?;
-            Some([
-                r.first()?.as_f64()?,
-                r.get(1)?.as_f64()?,
-                r.get(2)?.as_f64()?,
-                r.get(3)?.as_f64()?,
-            ])
+            let side = |i: usize| Some(r.get(i)?.as_f64()? / zoom);
+            Some([side(0)?, side(1)?, side(2)?, side(3)?])
         };
         let Some(panel) = self
             .query(&format!("id:{}-panel", keys::KEYS))

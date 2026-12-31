@@ -158,7 +158,7 @@ impl Config {
     /// look, else that of xp.
     #[must_use]
     pub fn terminal(&self) -> String {
-        self.common.system.programs.terminal(&self.terminal)
+        self.common.system.terminal(&self.terminal)
     }
 
     /// What the start menu shows.

@@ -54,11 +54,14 @@ fn press(construct: &mut Construct, node: &str, x: f64) {
 #[test]
 fn a_second_key_finds_the_change_of_the_first() {
     let mut construct = open_card("card-quick");
-    for name in ["Right", "Left", "Down", "Down", "Right", "Left"] {
+    for name in [
+        "Right", "Left", "Down", "Right", "Down", "Down", "Right", "Left",
+    ] {
         key(&mut construct, name);
     }
     let saved = saved(&construct);
     assert_eq!(saved.appearance.dark, Some(false));
+    assert_eq!(saved.appearance.text_size, Some(125));
     assert_eq!(saved.clock.hours, Some(24));
 }
 
@@ -67,7 +70,9 @@ fn a_second_key_finds_the_change_of_the_first() {
 #[test]
 fn the_keys_of_the_card_change_the_settings_of_the_system() {
     let mut construct = open_card("card-keys");
-    for name in ["Right", "w", "Down", "Down", "Right", "Down", "Right"] {
+    for name in [
+        "Right", "w", "Down", "Down", "Down", "Right", "Down", "Right",
+    ] {
         key(&mut construct, name);
     }
     let saved = saved(&construct);
@@ -142,6 +147,40 @@ fn the_card_reads_over_any_window() {
             assert!(ratio >= 4.5, "dark {dark} over {behind:?}: {ratio:.2}");
         }
     }
+}
+
+/// The text size of the person grows the glass over the space at once, the
+/// open card as far as the output has room and the doors as far as an open
+/// chat leaves it, and not the space itself.
+#[test]
+fn the_glass_shows_in_the_text_size_of_the_person() {
+    let core = chora_kit::testing::FakeCore::start();
+    let mut construct = crate::lifecycle::tests::flavor(&core, "card-size");
+    let model = core.model();
+    construct.draw_hints().unwrap();
+    let scale = |id: &str| {
+        let model = model.lock().unwrap();
+        let node = model.scene.node(id).unwrap_or_else(|| panic!("no {id}"));
+        node.props.transform.scale_2d().unwrap().0
+    };
+    let doors = crate::doors::DOORS;
+    assert_eq!(scale(doors), 1.0);
+    let file = construct.settings.file().to_owned();
+    chora_kit::testing::set_system(&mut construct, &file, "appearance.text_size", 125);
+    construct.draw_hints().unwrap();
+    let grown = scale(doors);
+    assert!(
+        grown > 1.0 && grown <= 1.25,
+        "as far as the output has room"
+    );
+    construct.chat = Some(300.0);
+    construct.draw_hints().unwrap();
+    assert_eq!(scale(doors), 1.0, "an open chat stands over no door");
+    construct.toggle_card().unwrap();
+    let fits = construct.lens.h / (height() + 2.0 * UNIT);
+    assert_eq!(scale(CARD), fits.min(1.25));
+    chora_kit::testing::set_system(&mut construct, &file, "appearance.text_size", 100);
+    assert_eq!([CARD, crate::NAME, crate::SPACE].map(scale), [1.0; 3]);
 }
 
 /// The user Marek (12-30, C6), and the rule of 12-08: a click on the volume

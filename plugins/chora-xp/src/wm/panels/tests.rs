@@ -43,7 +43,7 @@ fn point_of(wm: &mut Wm, i: usize, name: &str) -> [f64; 2] {
         .find(|c| c.name == name)
         .unwrap_or_else(|| panic!("the dialog has the control {name}"))
         .rect;
-    let [cx, cy] = wm.panels[i].window_ref().client();
+    let [cx, cy] = wm.panels[i].window_ref().point([0, 0]);
     [
         f64::from(cx + rect[0] + rect[2] / 2),
         f64::from(cy + rect[1] + rect[3] / 2),
@@ -66,7 +66,7 @@ fn click(wm: &mut Wm, i: usize, name: &str) {
 #[allow(clippy::cast_possible_truncation, reason = "scene coordinates")]
 fn close_point(wm: &Wm, i: usize) -> [f64; 2] {
     let dialog = wm.panels[i].window_ref();
-    let [cx, cy] = dialog.client();
+    let [cx, cy] = dialog.point([0, 0]);
     let outer_width = dialog.layer().1[0] as i32 - 2 * decoration::SHADOW;
     let [bx, by, bw, bh] = Frame::Dialog.button(outer_width, Button::Close);
     let [ox, oy] = [cx - Frame::Dialog.border(), cy - Frame::Dialog.title()];
@@ -115,6 +115,12 @@ mod notices {
         wm.change(json!({"terminal": "foot --mine"}));
         assert_eq!(wm.settings.value.terminal, "foot --mine");
         assert_eq!(shown.lock().unwrap().as_slice(), ["\"Setting not saved\""]);
+        let i = wm.panels.len();
+        wm.open_effects();
+        click(&mut wm, i, "dark");
+        click(&mut wm, i, "ok");
+        assert!(wm.effect_choices().dark, "saved in the file of the system");
+        assert_eq!(shown.lock().unwrap().len(), 1, "no effect of xp changed");
         std::fs::remove_file(&file).unwrap();
         wm.change(json!({"terminal": "foot"}));
         assert_eq!(shown.lock().unwrap().len(), 1, "a saved one is silent");
