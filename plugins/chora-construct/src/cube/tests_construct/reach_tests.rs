@@ -448,6 +448,25 @@ fn the_key_with_no_cube_and_a_pane_ahead_opens_the_cube_for_it() {
     assert!(said.contains("output.add"), "the cube opens: {said}");
 }
 
+/// The same key as the camera flies into a pane, right after `Alt+Tab`: the
+/// window has the keyboard by then, and the camera is not in it yet.
+#[test]
+fn the_key_on_the_way_into_a_pane_opens_the_cube_for_it() {
+    let (mut construct, core, lines) = super::with_hint_bar("reach-on-the-way");
+    the_pane_window(&mut construct, &core);
+    construct.book.keep("s1");
+    construct.cube = None;
+    construct.core_focus = None;
+    construct.fly_in(0).unwrap();
+    assert!(construct.flown.is_none() && construct.in_pane());
+    core.model().lock().unwrap().scene.set_focused(Some("s1"));
+    lines.lock().unwrap().clear();
+    construct.give_key("xp").unwrap();
+    let said = lines.lock().unwrap().join("\n");
+    assert!(!said.contains(r#""to":"xp""#), "no xp runs: {said}");
+    assert!(said.contains("output.add"), "the cube opens: {said}");
+}
+
 /// The window of the put that waits.
 fn waiting(construct: &crate::Construct) -> Option<String> {
     let host = construct.cube.as_ref()?;
@@ -491,7 +510,8 @@ fn the_pane_window(construct: &mut crate::Construct, core: &chora_kit::testing::
                 let focused = model.scene.focused_surface();
                 serde_json::json!(
                     focused
-                        .map(|id| serde_json::json!({ "id": id }))
+                        .and_then(|id| model.scene.node(id))
+                        .map(|node| serde_json::to_value(node).unwrap())
                         .into_iter()
                         .collect::<Vec<_>>()
                 )
