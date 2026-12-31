@@ -19,7 +19,7 @@ impl Wm {
 
     /// Takes a surface that the book proposes into a hidden group with
     /// its decoration and, with `keys`, focuses it (D119: not a window
-    /// given in while another look holds the keyboard); the menus shut,
+    /// given in while another look holds the keyboard) and shuts the menus,
     /// so that the Start menu does not cover a window that came (sd-h2).
     /// It shows once it has a size. True when the window is xp's now;
     /// false when the core refused it.
@@ -62,9 +62,11 @@ impl Wm {
             self.focused = previous;
             return Ok(false);
         }
-        let shut = self.shut_surfaces();
-        if !shut.is_empty() {
-            self.apply(shut)?;
+        if keys {
+            let shut = self.shut_surfaces();
+            if !shut.is_empty() {
+                self.apply(shut)?;
+            }
         }
         let Some(node) = self.rt.conn.query(&format!("id:{surface}"))?.pop() else {
             return Ok(true);

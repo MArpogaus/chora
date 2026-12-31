@@ -982,6 +982,26 @@ mod family {
         }
     }
 
+    /// The person looks for a program in the Start menu as a window comes
+    /// that takes no keyboard: the menu stays. One that takes it shuts the
+    /// menu, which would cover it.
+    #[test]
+    fn a_window_without_the_keyboard_leaves_the_start_menu_open() {
+        for (name, secs, stays) in [("menu-late", 12, true), ("menu-soon", 1, false)] {
+            let ago = Duration::from_secs(secs);
+            let (core, mut wm) = a_window_after(name, ago, false, Value::Null);
+            wm.event(chora_kit::testing::focus_changed(Some("s1")))
+                .unwrap();
+            wm.press_start("X");
+            assert!(wm.panel.menu.is_some(), "{name}");
+            let second = json!({"event": "surface.created", "surface": "s3", "pid": 2,
+                "token": "t1"});
+            surface(&core.model(), "s3");
+            wm.event(wire(second)).unwrap();
+            assert_eq!(wm.panel.menu.is_some(), stays, "{name}");
+        }
+    }
+
     /// The program list is a process of its own and tells xp of its start,
     /// so that its window can come late too.
     #[test]
