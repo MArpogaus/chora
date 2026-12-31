@@ -235,6 +235,8 @@ pub struct Switcher {
     size: Option<[i32; 2]>,
     /// The outputs that the focused window fills.
     filled: Vec<String>,
+    /// The outputs that each look told as covered.
+    covered: BTreeMap<String, Vec<String>>,
     scene: bool,
     question: bool,
     field: bool,
@@ -281,6 +283,7 @@ impl Switcher {
             app: String::new(),
             size: None,
             filled: Vec::new(),
+            covered: BTreeMap::new(),
             scene: true,
             question: false,
             field: false,
@@ -361,10 +364,19 @@ impl Switcher {
         self.touch(now);
     }
 
-    /// Whether the focused window fills the output of the HUD.
+    /// Whether the focused window fills the output of the HUD, or a look
+    /// told that a window covers it.
     #[must_use]
     pub fn full_screen(&self) -> bool {
-        self.filled.contains(&self.applied.output)
+        let output = &self.applied.output;
+        let mut told = self.covered.values();
+        self.filled.contains(output) || told.any(|covered| covered.contains(output))
+    }
+
+    /// The outputs that a look says are covered by a window on the full
+    /// screen (`look.view {covered}`); none when the look went.
+    pub fn set_covered(&mut self, look: &str, covered: Vec<String>) {
+        self.covered.insert(look.to_owned(), covered);
     }
 
     /// A surface changed its title, size or app id: only the app id and the

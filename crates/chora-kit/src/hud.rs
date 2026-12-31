@@ -154,6 +154,15 @@ pub fn look_view_event(in_pane: bool) -> serde_json::Value {
     serde_json::json!({"event": "look.view", "data": {"pane": in_pane}})
 }
 
+/// The shared event `look.view {covered}` of a look: the outputs where a
+/// window on the full screen lies over everything of the look, so that a
+/// figure of the HUD host rests there. A look emits it on a change and on
+/// `assistant.ready`.
+#[must_use]
+pub fn look_covered_event(covered: &[String]) -> serde_json::Value {
+    serde_json::json!({"event": "look.view", "data": {"covered": covered}})
+}
+
 /// The event `NAME.view {pane, face, output}` of a window manager of a
 /// space: whether its camera is in a pane, where the voice island of the
 /// host dims, and the manager of the face of the cube or of the pane that

@@ -336,13 +336,14 @@ impl Wm {
     pub fn tell_parts(&mut self) {
         self.tell_desktop();
         self.tell_panel();
+        self.tell_covered();
     }
 
     /// Whether a part waits for a change that the core refused: it takes so
     /// many events of a client in a second.
     #[must_use]
     pub fn parts_behind(&self) -> bool {
-        self.desktop_behind() || self.panel_behind()
+        self.desktop_behind() || self.panel_behind() || self.panel.covered_told.is_none()
     }
 
     /// Ends the parts, with their nodes unless xp starts again.

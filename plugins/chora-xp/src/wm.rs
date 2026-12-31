@@ -138,8 +138,9 @@ const LEAVE_MS: f64 = 500.0;
 const LEAVE_SAFETY: Duration = Duration::from_secs(8);
 
 /// The events of the core that the plugin handles.
-const EVENTS: [&str; 30] = [
+const EVENTS: [&str; 31] = [
     chora_kit::system::EVENT,
+    "assistant.ready",
     "client.connected",
     "client.disconnected",
     "surface.created",
