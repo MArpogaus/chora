@@ -86,6 +86,9 @@ pub struct Core {
     /// claim, as it does for a pointer button that a window manager holds:
     /// without a claim their `input.grab` fails.
     pub held_without_claim: Vec<String>,
+    /// The bindings whose key the core does not know: their `input.grab`
+    /// fails with `INVALID_PARAMS`.
+    unknown_keys: Vec<String>,
     /// The bindings that the plugin grabbed with `input.grab`.
     pub grabs: Vec<Value>,
     responders: Vec<Responder>,
@@ -166,6 +169,13 @@ impl FakeCore {
             .unwrap()
             .client_answers
             .push(((client.to_owned(), method.to_owned()), answer));
+    }
+
+    /// Plants a binding whose key the core does not know: the `input.grab`
+    /// of it fails with `INVALID_PARAMS`.
+    pub fn unknown_key(&self, binding: &str) {
+        let mut core = self.model.lock().unwrap();
+        core.unknown_keys.push(binding.into());
     }
 
     /// Plants a binding that another client holds: the `input.grab` of it
@@ -314,6 +324,9 @@ fn admit(
     }
     if method == "input.grab" {
         let binding = params["binding"].as_str().unwrap_or_default();
+        if core.unknown_keys.iter().any(|unknown| unknown == binding) {
+            return Err((RpcError::INVALID_PARAMS, "unknown key".to_owned()));
+        }
         if core.held.iter().any(|held| held == binding) {
             return Err((RpcError::REJECTED, "held by another client".to_owned()));
         }

@@ -67,10 +67,11 @@ impl Wm {
             return Vec::new();
         };
         let window = self.resize.as_ref().and_then(|r| self.index(&r.surface));
-        let Some(window) = window.map(|i| &self.windows[i]) else {
+        let Some(i) = window else {
             return Vec::new();
         };
-        let configure = window.resize_to(rect, self.is_active(&window.surface));
+        let active = self.is_active(&self.windows[i].surface);
+        let configure = self.windows[i].resize_to(rect, active);
         let asked = match (&configure, &mut self.resize) {
             (Command::Configure { size: Some(s), .. }, Some(resize)) => resize.ask(*s),
             _ => false,
@@ -87,7 +88,7 @@ impl Wm {
         let Some(resize) = (self.resize.as_mut()).filter(|r| r.surface == win.surface) else {
             return;
         };
-        let to = (resize.follow(win.pos, win.outer())).filter(|_| !win.maximized());
+        let to = (resize.follow(win.pos, win.outer())).filter(|_| !win.fills());
         win.pos = to.unwrap_or(win.pos);
         if to.is_none() || resize.ends_with(win.size) {
             self.resize = None;

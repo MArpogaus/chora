@@ -140,3 +140,55 @@ fn the_card_reads_over_any_window() {
         }
     }
 }
+
+/// The user Marek (12-30, C6), and the rule of 12-08: a click on the volume
+/// opens a slider, here the settings with the row of the sound marked. It
+/// muted the sound.
+#[test]
+fn a_click_on_the_volume_opens_the_settings_at_the_sound() {
+    let (mut construct, _) = on_fake_core("card-volume-door");
+    let click = Event::PointerPressed {
+        node: crate::doors::Door::Volume.id(),
+        button: BTN_LEFT,
+        position: [0.0; 2],
+        local: [0.0; 2],
+        modifiers: Vec::new(),
+        injected: false,
+    };
+    assert!(construct.door_input(&click).unwrap());
+    let marked = construct.rows.map(List::marked);
+    assert_eq!(marked, Some(Row::Sound));
+}
+
+/// The output takes another scale: the open card, and the key list, stand
+/// in its middle again. Each stayed where the old size had it.
+#[test]
+fn an_open_sheet_follows_the_size_of_its_output() {
+    let (mut construct, _) = on_fake_core("card-scale");
+    let resize = |construct: &mut Construct, w: i32, h: i32| {
+        let output = serde_json::json!({"name": "X", "size": [w, h], "position": [0, 0],
+            "scale": 1.5, "camera": chora_scene::Transform::default(),
+            "work_area": [0, 0, w, h], "default_work_area": [0, 0, w, h]});
+        let output = serde_json::from_value(output).unwrap();
+        chora_kit::runtime::Plugin::event(construct, Event::OutputChanged { output }).unwrap();
+    };
+    let left = |construct: &mut Construct, id: &str| {
+        let nodes = construct.rt.conn.query(&format!("id:{id}")).unwrap();
+        nodes[0].props.transform.translation_2d().0
+    };
+    let width = |construct: &mut Construct| {
+        let scrim = format!("id:{}-scrim", crate::hud::HELP);
+        construct.rt.conn.query(&scrim).unwrap()[0]
+            .props
+            .size
+            .unwrap()[0]
+    };
+    resize(&mut construct, 1280, 720);
+    construct.toggle_card().unwrap();
+    let before = left(&mut construct, CARD);
+    resize(&mut construct, 1600, 900);
+    assert!((left(&mut construct, CARD) - before - 160.0).abs() < 1.0);
+    construct.toggle_help().unwrap();
+    resize(&mut construct, 800, 600);
+    assert_eq!(width(&mut construct), 800.0);
+}

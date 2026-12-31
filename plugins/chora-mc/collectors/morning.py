@@ -31,6 +31,7 @@ Environment:
               as the clocks of the looks take it (default: the time now)
 """
 
+import email.errors
 import email.header
 import email.utils
 import json
@@ -49,6 +50,12 @@ HERE = Path(__file__).resolve().parent
 CACHE_SECONDS = 3600
 RAIN_CHANCE = 50  # percent
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "chora-mc"
+
+
+def say(en, de):
+    """Answer the words in the language of the session, by the variables that the looks read too."""
+    names = (os.environ.get(name) for name in ("LC_ALL", "LC_MESSAGES", "LANG"))
+    return de if re.match(r"(?i)de([_.@-]|$)", next(filter(None, names), "")) else en
 
 
 def now():
@@ -113,7 +120,7 @@ def org_day(org_files):
     entries, read = [], False
     for name in org_files:
         try:
-            text = Path(name).expanduser().read_text(encoding="utf-8")
+            text = Path(name).expanduser().read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
         read = True
@@ -135,33 +142,39 @@ def split(lines):
 def day_lines(lines):
     """Set the day as the agenda does: each start in the margin of its entry, then the tasks."""
     if lines is None:
-        return ["Your appointments show here once they are in ~/Notes/agenda/gtd.org."]
+        hint = say(
+            "Your appointments show here once they are in ~/Notes/agenda/gtd.org.",
+            "Deine Termine stehen hier, sobald sie in ~/Notes/agenda/gtd.org sind.",
+        )
+        return [hint]
     timed, due = split(lines)
     out = [f"{t}\t{x}" for t, x in timed]
     if due:
-        out += ["", "Due today: " + "; ".join(due) + "."]
+        out += ["", say("Due today: ", "Heute fällig: ") + "; ".join(due) + "."]
     return out
 
 
 def lead(lines):
     """Pick the one thing that matters: a task due today, else the next entry."""
     if lines is None:
-        return "A new day", ["There is no calendar yet."]
+        return say("A new day", "Ein neuer Tag"), [say("There is no calendar yet.", "Es gibt noch keinen Kalender.")]
     timed, due = split(lines)
     clock = time.strftime("%H:%M", now())
     coming = [(t, x) for t, x in timed if t >= clock]
     text = []
     if timed:
-        many = "entry" if len(timed) == 1 else "entries"
-        rest = f"the next at {coming[0][0]}: {coming[0][1]}" if coming else "none left"
-        text.append(f"{len(timed)} {many} today, {rest}.")
+        many = say("entry", "Termin") if len(timed) == 1 else say("entries", "Termine")
+        rest = say("none left", "keiner mehr offen")
+        if coming:
+            rest = say("the next at ", "der nächste um ") + f"{coming[0][0]}: {coming[0][1]}"
+        text.append(f"{len(timed)} {many} {say('today', 'heute')}, {rest}.")
     if len(due) > 1:
-        text += ["", "Also due: " + "; ".join(due[1:]) + "."]
+        text += ["", say("Also due: ", "Auch fällig: ") + "; ".join(due[1:]) + "."]
     if due:
         return due[0], text
     if coming:
         return coming[0][1], text
-    return "A free day", text or ["Nothing in the agenda today."]
+    return say("A free day", "Ein freier Tag"), text or [say("Nothing in the agenda today.", "Heute steht nichts an.")]
 
 
 def weather():
@@ -169,12 +182,12 @@ def weather():
     place = os.environ.get("MC_WEATHER", "")
     if place == "off":
         return None
-    cache = CACHE / "weather.json"
+    cache = CACHE / say("weather.json", "weather-de.json")
     data = None
     if cache.exists() and time.time() - cache.stat().st_mtime < CACHE_SECONDS:
         data = json.loads(cache.read_text())
     if data is None:
-        url = f"https://wttr.in/{urllib.parse.quote(place)}?format=j1"
+        url = f"https://wttr.in/{urllib.parse.quote(place)}?format=j1&lang={say('en', 'de')}"
         try:
             with urllib.request.urlopen(url, timeout=8) as answer:
                 data = json.load(answer)
@@ -187,9 +200,10 @@ def weather():
         return None
     current = data["current_condition"][0]
     today = data["weather"][0]
+    sky = current.get(say("weatherDesc", "lang_de")) or current["weatherDesc"]
     lines = [
-        f"{current['weatherDesc'][0]['value'].strip()}, {current['temp_C']}\u00a0°C, "
-        f"from {today['mintempC']} to {today['maxtempC']}\u00a0°C today."
+        f"{sky[0]['value'].strip()}, {current['temp_C']}\u00a0°C, "
+        + say("from {} to {}\u00a0°C today.", "heute {} bis {}\u00a0°C.").format(today["mintempC"], today["maxtempC"])
     ]
     hour = now().tm_hour * 100
     rain = [
@@ -198,13 +212,19 @@ def weather():
         if int(h["time"]) >= hour - 200 and int(h["chanceofrain"]) >= RAIN_CHANCE
     ]
     if rain:
-        lines.append(f"Rain likely from {rain[0]:02d}:00.")
+        lines.append(say("Rain likely from {:02d}:00.", "Regen wahrscheinlich ab {:02d}:00.").format(rain[0]))
     return lines
 
 
 def header(value):
-    """A header of a mail as text, its encoded words decoded."""
-    return str(email.header.make_header(email.header.decode_header(value or ""))).strip()
+    """A header of a mail as text, its encoded words decoded; as it stands when its charset is unknown."""
+    text = email.header.Header()
+    try:
+        for part, charset in email.header.decode_header(value or ""):
+            text.append(part, charset, errors="replace")
+    except (LookupError, email.errors.HeaderParseError):
+        return str(value).strip()
+    return str(text).strip()
 
 
 def unread_mail(path):
@@ -225,6 +245,16 @@ def unread_mail(path):
     return [(who, subject) for _, who, subject in sorted(found, reverse=True)]
 
 
+def mail_title(count):
+    """Answer the title of the mail panel."""
+    return f"Mail, {count} {say('new', 'neu')}" if count else "Mail"
+
+
+def more(count):
+    """Answer the line for the mails that have none."""
+    return say("… and {} more.", "… und {} weitere.").format(count)
+
+
 def mail_of_files(path):
     """Answer the title and the lines of the unread mail of a Maildir or an mbox file."""
     try:
@@ -233,8 +263,8 @@ def mail_of_files(path):
         return "Mail", [f"{path}: {err}."]
     lines = [f"{who}: {subject}" for who, subject in found[:6]]
     if len(found) > 6:
-        lines.append(f"… and {len(found) - 6} more.")
-    return (f"Mail, {len(found)} new" if found else "Mail"), lines or ["Nothing new."]
+        lines.append(more(len(found) - 6))
+    return mail_title(len(found)), lines or [say("Nothing new.", "Nichts Neues.")]
 
 
 def mail():
@@ -247,13 +277,13 @@ def mail():
     query = "tag:inbox and tag:unread"
     count = run("notmuch", "count", query)
     if count is None:
-        return "Mail", ["No mailbox is set up yet."]
+        return "Mail", [say("No mailbox is set up yet.", "Es ist noch kein Postfach eingerichtet.")]
     found = json.loads(run("notmuch", "search", "--format=json", "--limit=6", query) or "[]")
     n = int(count)
     lines = [f"{m['authors'].split(',')[0].split('|')[0]}: {m['subject']}" for m in found]
     if n > len(found):
-        lines.append(f"… and {n - len(found)} more.")
-    return f"Mail, {n} new" if n else "Mail", lines or ["Nothing new."]
+        lines.append(more(n - len(found)))
+    return mail_title(n), lines or [say("Nothing new.", "Nichts Neues.")]
 
 
 def overnight():
@@ -273,9 +303,13 @@ def reading():
     path = Path(os.environ.get("MC_READING", Path.home() / "Notes/reading.md"))
     if not path.exists():
         name = f"~/{path.relative_to(Path.home())}" if path.is_relative_to(Path.home()) else path
-        return [f"What you want to read shows here, one line each in {name}."]
+        hint = say(
+            "What you want to read shows here, one line each in {}.",
+            "Was du lesen willst, steht hier, je eine Zeile in {}.",
+        )
+        return [hint.format(name)]
     items = []
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         if re.search(r"\[[xX]\]|^\*+ (DONE|KILL) ", line):
             continue
         text = re.sub(r"^(\s*[-+*]\s+(\[ \]\s+)?|\*+\s+(TODO\s+)?)", "", line).strip()
@@ -283,7 +317,7 @@ def reading():
         text = re.sub(r"\[\[[^]]*\]\[([^]]*)\]\]|\[([^]]*)\]\([^)]*\)", r"\1\2", text)
         if text and not text.startswith(("#", ":")):
             items.append(text)
-    return items[:5] or ["The list is empty."]
+    return items[:5] or [say("The list is empty.", "Die Liste ist leer.")]
 
 
 def agenda(lines):
@@ -297,33 +331,40 @@ def agenda(lines):
     ]
 
 
-def main():
-    """Fill the panels, or print their parameters."""
-    args = sys.argv[1:]
-    options = [a for a in args if a in ("--print", "--agenda")]
-    show = "--print" in options
-    lines = day([a for a in args if a not in options])
-    title, text = lead(lines)
-    w = weather()
-    mail_title, mail_lines = mail()
-    done = overnight()
-    panels = [
-        ("lead", title, text),
-        ("weather", "Weather" if w else "", w or []),
-        ("day", "The day", day_lines(lines)),
-        ("mail", mail_title, mail_lines),
-        ("overnight", "Overnight" if done else "", done or []),
-        ("reading", "To read", reading()),
-    ]
-    calls = agenda(lines) if "--agenda" in options else []
-    for panel, title, words in panels:
-        calls.append(("panel.set", {"scene": "morning", "panel": panel, "title": title, "lines": words}))
+def send(calls, show):
+    """Send the calls to mc, or print their parameters."""
     for method, params in calls:
         text = json.dumps(params, ensure_ascii=False)
         if show:
             print(text)
         elif run("choractl", "call", "mc", method, text, timeout=5) is None:
             sys.exit(f"morning.py: {method} {params.get('panel', '')} failed")
+
+
+def main():
+    """Fill the panels, or print their parameters: the agenda first, before a source that is slow or fails."""
+    args = sys.argv[1:]
+    options = [a for a in args if a in ("--print", "--agenda")]
+    show = "--print" in options
+    lines = day([a for a in args if a not in options])
+    if "--agenda" in options:
+        send(agenda(lines), show)
+    title, text = lead(lines)
+    w = weather()
+    title_of_mail, mail_lines = mail()
+    done = overnight()
+    panels = [
+        ("lead", title, text),
+        ("weather", say("Weather", "Wetter") if w else "", w or []),
+        ("day", say("The day", "Der Tag"), day_lines(lines)),
+        ("mail", title_of_mail, mail_lines),
+        ("overnight", say("Overnight", "Über Nacht") if done else "", done or []),
+        ("reading", say("To read", "Lesen"), reading()),
+    ]
+    send(
+        [("panel.set", {"scene": "morning", "panel": p, "title": t, "lines": words}) for p, t, words in panels],
+        show,
+    )
 
 
 if __name__ == "__main__":

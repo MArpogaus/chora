@@ -12,6 +12,8 @@ use std::{
 
 use crate::state::State;
 
+use smithay::reexports::rustix::process::{Resource, Rlimit, getrlimit, setrlimit};
+
 /// Starts the startup command with the environment of this compositor.
 pub fn start(argv: &[String], wayland: &OsStr, socket: &Path) -> std::io::Result<Child> {
     let (program, rest) = argv
@@ -28,6 +30,22 @@ pub fn start(argv: &[String], wayland: &OsStr, socket: &Path) -> std::io::Result
     command.spawn()
 }
 
+/// Lets the core hold as many descriptors as the system allows it: each
+/// client, each memory pool and each plane of a buffer takes one, and at
+/// the common limit of 1024 no program connects any more. Only after the
+/// startup command, which keeps the limit that chora got: a program with
+/// `select` breaks on more.
+pub fn raise_descriptor_limit() {
+    let limits = getrlimit(Resource::Nofile);
+    let most = Rlimit {
+        current: limits.maximum,
+        ..limits
+    };
+    if let Err(err) = setrlimit(Resource::Nofile, most) {
+        tracing::warn!(%err, "the limit of descriptors stays");
+    }
+}
+
 /// Waits for the started child in a thread, so that it never stays a
 /// zombie, logs how it ended, and hands the status to the event loop.
 pub fn reap(child: Child, argv: &[String], ended: calloop::channel::Sender<ExitStatus>) {
@@ -40,16 +58,27 @@ pub fn reap(child: Child, argv: &[String], ended: calloop::channel::Sender<ExitS
 }
 
 /// Waits for the child and logs its exit status or signal with its
-/// command line.
-///
-/// One macro: each tracing macro counts much for clippy's complexity.
+/// command line: a warning only when it failed, since a startup command
+/// that starts units, as `chora-flavor` does, ends with success.
 fn wait(mut child: Child, argv: &[String]) -> std::io::Result<ExitStatus> {
     let status = child.wait();
     let how = status
         .as_ref()
         .map_or_else(ToString::to_string, ToString::to_string);
-    tracing::warn!(status = %how, ?argv, "the startup command ended");
+    if status.as_ref().is_ok_and(ExitStatus::success) {
+        ended(&how, argv);
+    } else {
+        failed(&how, argv);
+    }
     status
+}
+
+fn ended(status: &str, argv: &[String]) {
+    tracing::info!(status, ?argv, "the startup command ended");
+}
+
+fn failed(status: &str, argv: &[String]) {
+    tracing::warn!(status, ?argv, "the startup command ended");
 }
 
 /// The process that started `pid`, from `/proc/PID/stat`: the fourth field,
@@ -58,6 +87,13 @@ pub fn parent_of(pid: i32) -> Option<i32> {
     let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
     let (_, rest) = stat.rsplit_once(')')?;
     rest.split_whitespace().nth(1)?.parse().ok()
+}
+
+/// The name of a process that still runs; a zombie runs no more.
+pub fn running(pid: i32) -> Option<String> {
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    let (name, rest) = stat.split_once('(')?.1.rsplit_once(") ")?;
+    (!rest.starts_with(['Z', 'X'])).then(|| name.to_owned())
 }
 
 /// Whether the core quits after its startup command ended: it failed, no
@@ -119,16 +155,25 @@ mod tests {
         ));
     }
 
-    /// The status of a startup command that ends reaches the log.
+    /// The status of a startup command that ends reaches the log, as a
+    /// warning only when it failed: `chora-flavor` ends at each login.
     #[test]
-    fn wait_returns_the_exit_status_and_signal() {
+    fn wait_logs_and_returns_the_exit_status_and_signal() {
+        let path = chora_scene::testing::run_dir().join("startup.log");
+        let file = std::sync::Arc::new(fs::File::create(&path).unwrap());
+        let _log =
+            tracing::subscriber::set_default(tracing_subscriber::fmt().with_writer(file).finish());
         let run = |script: &str| {
             let argv = ["sh", "-c", script].map(String::from);
             let child = super::start(&argv, "wayland-test".as_ref(), Path::new("/tmp/x")).unwrap();
             super::wait(child, &argv).unwrap()
         };
+        assert!(run("exit 0").success());
         assert_eq!(run("exit 3").code(), Some(3));
         assert_eq!(run("kill -TERM $$").signal(), Some(15));
+        let log = fs::read_to_string(&path).unwrap();
+        let count = |word| log.matches(word).count();
+        assert_eq!((count(" INFO"), count(" WARN")), (1, 2), "{log}");
     }
 
     /// Fork and exec sites of production code.

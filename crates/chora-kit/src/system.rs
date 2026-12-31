@@ -14,8 +14,8 @@
 //! until it is fixed, as for the settings of a plugin
 //! ([`crate::settings`]).
 //!
-//! The settings are in [`KEYS`]; sound, display and wallpaper join them
-//! as structs of their own.
+//! The settings are in [`KEYS`]; sound and wallpaper join them as structs
+//! of their own.
 
 use std::path::PathBuf;
 
@@ -34,10 +34,13 @@ pub const EVENT: &str = "setting.changed";
 pub const NAME: &str = "settings";
 
 /// The default file: every setting unset.
-const DEFAULT: &str = "appearance:\n  dark: null\nclock:\n  hours: null\neffects:\n  motion: null\nprograms:\n  terminal: null\n";
+const DEFAULT: &str = "appearance:\n  dark: null\nclock:\n  hours: null\ndisplay:\n  scales: {}\neffects:\n  motion: null\nprograms:\n  terminal: null\n";
+
+/// The scales that the core takes, in percent.
+const SCALES: std::ops::RangeInclusive<u32> = 10..=1000;
 
 /// Every setting: its key, and what it is with the values that it takes.
-pub const KEYS: [(&str, &str); 4] = [
+pub const KEYS: [(&str, &str); 5] = [
     (
         "appearance.dark",
         "dark mode: true for dark, false for light, null for the theme of each look",
@@ -45,6 +48,10 @@ pub const KEYS: [(&str, &str); 4] = [
     (
         "clock.hours",
         "the hours of every clock: 12, 24, null for the format of each look",
+    ),
+    (
+        crate::display::KEY,
+        "the scale of each screen in percent by its name, as {\"eDP-1\": 150}; null for a name forgets it",
     ),
     (
         "effects.motion",
@@ -66,6 +73,9 @@ pub struct System {
     /// How the clocks of the looks read.
     #[serde(default)]
     pub clock: Clock,
+    /// How the screens show.
+    #[serde(default)]
+    pub display: Display,
     /// How the windows move.
     #[serde(default)]
     pub effects: Effects,
@@ -118,6 +128,17 @@ pub struct Appearance {
     /// own settings. A look without a dark variant (xp) keeps its look.
     #[serde(default)]
     pub dark: Option<bool>,
+}
+
+/// How the screens show.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Display {
+    /// The scale that the person chose for a screen, in percent, by the
+    /// name of the output, such as `eDP-1`. [`crate::display`] applies it;
+    /// a screen without one keeps the scale that it has.
+    #[serde(default)]
+    pub scales: std::collections::BTreeMap<String, u32>,
 }
 
 /// How the clocks of the looks read.
@@ -201,6 +222,12 @@ impl Settings for System {
     fn check(&self) -> Result<(), String> {
         if let Some(hours) = self.clock.hours.filter(|hours| ![12, 24].contains(hours)) {
             return Err(format!("clock.hours: {hours} is not 12 or 24"));
+        }
+        if let Some((name, scale)) = (self.display.scales.iter()).find(|(_, s)| !SCALES.contains(s))
+        {
+            return Err(format!(
+                "display.scales: {name}: {scale} is outside of {SCALES:?}"
+            ));
         }
         match &self.programs.terminal {
             Some(command) if command.trim().is_empty() => {
@@ -363,7 +390,7 @@ mod tests {
         assert_eq!(system.appearance.dark, Some(true));
         assert_eq!(
             get_at(&system, None).unwrap(),
-            json!({"appearance": {"dark": true}, "clock": {"hours": null}, "effects": {"motion": null}, "programs": {"terminal": null}})
+            json!({"appearance": {"dark": true}, "clock": {"hours": null}, "display": {"scales": {}}, "effects": {"motion": null}, "programs": {"terminal": null}})
         );
         assert_eq!(
             set_at(path.clone(), "appearance.dark", Value::Null).unwrap(),
@@ -427,7 +454,8 @@ mod tests {
     fn every_key_is_a_setting_and_an_error_names_them() {
         let (_dir, path) = file("system-keys");
         for (key, _) in KEYS {
-            assert_eq!(get_at(&System::default(), Some(key)), Ok(Value::Null));
+            let unset = get_at(&System::default(), Some(key)).unwrap();
+            assert!([json!(null), json!({})].contains(&unset), "{key}: {unset}");
             let err = get_at(&System::default(), Some("sound")).unwrap_err();
             assert!(err.contains(key), "{err}");
         }
@@ -438,6 +466,20 @@ mod tests {
         let err = set_at(path.clone(), "clock.hours", json!(13)).unwrap_err();
         assert!(err.contains("12 or 24"), "{err}");
         assert_eq!(load_at(path).clock.hours, Some(24), "the file stays");
+    }
+
+    #[test]
+    fn a_choice_for_one_screen_keeps_those_of_the_others() {
+        let (_dir, path) = file("system-scales");
+        let set = |value| set_at(path.clone(), crate::display::KEY, value);
+        set(json!({"eDP-1": 150})).unwrap();
+        assert_eq!(
+            set(json!({"DP-1": 125})),
+            Ok(json!({"DP-1": 125, "eDP-1": 150}))
+        );
+        assert!(set(json!({"DP-1": 5})).unwrap_err().contains("DP-1: 5"));
+        assert_eq!(set(json!({"DP-1": null})), Ok(json!({"eDP-1": 150})));
+        assert_eq!(set(Value::Null), Ok(json!({})));
     }
 
     #[test]

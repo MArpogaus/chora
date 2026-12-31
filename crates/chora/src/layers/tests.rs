@@ -111,7 +111,7 @@ fn a_popup_of_a_panel_below_the_windows_shows_above_them() {
     };
     assert!(!under(&core, 5.0, 5.0), "the window covers the panel");
 
-    let calendar = wayland.layer_popup(&mut core, &panel);
+    let calendar = wayland.layer_popup(&mut core, &panel, None);
     wayland.attach_popup(&mut core, &calendar, (50, 50));
     let [left, top, ..] = wayland
         .popup_geometry(&calendar)

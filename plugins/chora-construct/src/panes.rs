@@ -3,6 +3,8 @@
 
 use chora_scene::ShaderEffect;
 
+use crate::adopt::follows_buffer;
+
 use super::{
     BTreeMap, ClientError, Command, Construct, Content, FOCUS, FOG, FRONT, InputMode, LOOK, Lens,
     MIRROR_SCALE, MIRRORS, NAME, NodeKind, PANE_MAX, PANE_MIN, PANES, POSE, Pane, PaneFile,
@@ -283,15 +285,51 @@ impl Construct {
     /// back a pane that grows over the cube or another pane is placed
     /// again as a pane that moves is (sh-89).
     pub(crate) fn resize_pane(&mut self, i: usize, scale: f64) -> Result<(), ClientError> {
-        let pane = &mut self.panes[i];
-        let size = pane
-            .size
-            .map(|s| (s * scale).round().clamp(PANE_MIN, PANE_MAX));
-        pane.size = size;
+        let grown = |s: f64| (s * scale).round().clamp(PANE_MIN, PANE_MAX);
+        self.size_pane(i, self.panes[i].size.map(grown))
+    }
+
+    /// Answers a window of the construct that asks for full screen, or for
+    /// the end of it: its pane takes the size of the output, so that it
+    /// fills the screen when the camera is in it, and gets its size back. On
+    /// a seat of a cylinder it keeps the size of the seat.
+    pub(crate) fn full_screen(&mut self, surface: &str, on: bool) -> Result<(), ClientError> {
+        let own = |p: &Pane| p.attached && p.window() == Some(surface);
+        let Some(i) = self.panes.iter().position(own) else {
+            return Ok(());
+        };
+        let pane = &self.panes[i];
+        let size = if on {
+            self.full.entry(surface.into()).or_insert(pane.size);
+            [self.lens.w, self.lens.h]
+        } else {
+            self.full.remove(surface).unwrap_or(pane.size)
+        };
+        let kept = self.seated(&pane.name).then_some(pane.size);
+        self.size_pane(i, kept.unwrap_or(size))
+    }
+
+    /// Asks the window to fill its pane of `size`, in full screen where it
+    /// asked for that.
+    pub(crate) fn asks_to_fill(&self, surface: &str, size: [f64; 2]) -> Command {
+        let state = if self.full.contains_key(surface) {
+            ToplevelState::Fullscreen
+        } else {
+            ToplevelState::Maximized
+        };
+        sized(surface, size, vec![state])
+    }
+
+    /// Gives the pane `i` a size, and its window with it.
+    fn size_pane(&mut self, i: usize, size: [f64; 2]) -> Result<(), ClientError> {
+        self.panes[i].size = size;
         let pane = &self.panes[i];
         let mut commands = self.placed(pane);
         if let Some(surface) = pane.window().filter(|_| pane.attached) {
-            commands.push(configure(surface, size));
+            commands.push(self.asks_to_fill(surface, size));
+            if self.flown.as_ref().is_some_and(|f| f.surface == surface) {
+                commands.push(self.snap_place(size, surface));
+            }
         }
         commands.extend(self.note_words(Some(i))?);
         self.rt.conn.apply(commands)?;
@@ -345,6 +383,7 @@ impl Construct {
         }
         let [w, h] = output.size.map(f64::from);
         let [x, y] = output.position.map(f64::from);
+        let was = [self.lens.w, self.lens.h];
         self.lens = Lens::new(w, h);
         let root = overlay_id(&output.name);
         let mut commands = Vec::new();
@@ -421,10 +460,53 @@ impl Construct {
                 },
             ),
         ]);
+        commands.extend(self.fit_the_output(was));
         commands.extend(self.panes.iter().flat_map(|p| self.placed(p)));
         self.rt.conn.apply(commands)?;
         self.draw_modes()?;
+        self.draw_sheet(false)?;
         self.frame()
+    }
+
+    /// After the output, of the size `was` before, got another one: each
+    /// window that filled it is asked for the new size, the camera in a pane
+    /// or on its way into one goes where that pane shows at 1:1 now, and
+    /// the window that it is in stands in the middle.
+    fn fit_the_output(&mut self, was: [f64; 2]) -> Vec<Command> {
+        let now = [self.lens.w, self.lens.h];
+        let same = |a: [f64; 2], b: [f64; 2]| follows_buffer(a, b).is_none();
+        if same(was, now) {
+            return Vec::new();
+        }
+        for before in self.full.values_mut().filter(|size| same(**size, was)) {
+            *before = now;
+        }
+        let mut commands = Vec::new();
+        for i in 0..self.panes.len() {
+            let pane = &self.panes[i];
+            if let Some(surface) = pane.window()
+                && pane.attached
+                && same(pane.size, was)
+            {
+                commands.push(self.asks_to_fill(surface, now));
+                self.panes[i].size = now;
+            }
+        }
+        let inside = self.inside();
+        let Some(pane) = (self.panes.iter()).find(|p| inside.as_ref() == Some(&p.source)) else {
+            return commands;
+        };
+        let (at, yaw) = (self.seat_at_rest(&pane.name)).unwrap_or((pane.at, pane.yaw));
+        let to = space::fly_in(&self.lens, at, yaw);
+        if self.flown.as_ref().is_some_and(|flown| flown.attached) {
+            commands.push(self.snap_place(pane.size, &pane.source));
+        }
+        if self.flown.is_some() {
+            self.pose = to;
+        } else if let Some(glide) = self.glide.as_mut() {
+            glide.to = to;
+        }
+        commands
     }
 
     /// A unique label from `base`: the app id or title of a window, or

@@ -71,6 +71,77 @@ fn the_pointer_takes_the_word_that_it_presses() {
     assert!(tiling.card_open(), "the panel itself does nothing");
 }
 
+/// The volume word of the bar opens the card at its row, also a card that
+/// shows another one, and a second click leaves it open.
+#[test]
+fn the_card_opens_at_the_row_that_a_door_names() {
+    let (mut tiling, _) = open_card("card-row");
+    let marked = |tiling: &Tiling| tiling.card.as_ref().map(|card| card.list.marked());
+    assert_eq!(marked(&tiling), Some(Row::Look));
+    let row = || serde_json::json!({"row": "sound"});
+    tiling.tune("show_settings", row()).unwrap();
+    assert_eq!(marked(&tiling), Some(Row::Sound), "an open card");
+    tiling.hide_sheets().unwrap();
+    for _ in 0..2 {
+        tiling.tune("show_settings", row()).unwrap();
+        assert_eq!(marked(&tiling), Some(Row::Sound));
+        assert!(tiling.card_open());
+    }
+    let unknown = serde_json::json!({"row": "colour"});
+    assert!(tiling.tune("show_settings", unknown).is_err());
+    let none = serde_json::json!({});
+    tiling.tune("show_settings", none).unwrap();
+    assert!(!tiling.card_open(), "without a row it hides them");
+}
+
+/// The mute key had no place for the pointer: a word beside the slider
+/// mutes and unmutes, and shows only while there is a level.
+#[test]
+fn the_word_beside_the_slider_mutes() {
+    let colors = Colors::of(Scheme::Ink);
+    let word = |sound| {
+        let shown = Shown {
+            now: Now {
+                dark: true,
+                twelve: false,
+                motion: true,
+                sound,
+                terminal: terminals("foot"),
+                microphone: chora_kit::rows::Microphone::On,
+            },
+            marked: Row::Sound,
+            colors: &colors,
+            language: Language::En,
+        };
+        let updates = slider(&shown);
+        let found = updates.into_iter().find_map(|command| match command {
+            Command::Update { id, props } if id == part(Row::Sound, "mute-word") => Some(props),
+            _ => None,
+        });
+        let props = found.expect("an update of the word");
+        (props.text.unwrap(), props.visible.unwrap())
+    };
+    let level = |muted| {
+        let percent = 40;
+        Some(Reading::Level(Volume { percent, muted }))
+    };
+    assert_eq!(word(level(false)), ("Mute".to_owned(), true));
+    assert_eq!(word(level(true)), ("Unmute".to_owned(), true));
+    assert!(!word(Some(Reading::NoOutput)).1);
+    let (mut tiling, _) = open_card("card-mute");
+    let mut centred = |sound| {
+        tiling.card.as_mut().unwrap().sound = sound;
+        tiling.centred().1
+    };
+    let seen = [None, level(false), level(true)].map(&mut centred);
+    assert_eq!(seen, [None, Some(false), Some(true)], "each has its width");
+    let mute = part(Row::Sound, "mute");
+    assert_eq!(tiling.card_act(&mute, 3.0, true), None, "a drag");
+    let act = tiling.card_act(&mute, 3.0, false);
+    let change = chora_kit::rows::Change::Sound(chora_kit::volume::Change::Mute);
+    assert_eq!(act, Some(Act::Change(change)));
+}
+
 /// One sheet shows at a time: the key list takes the place of the card,
 /// the card that of the key list, and `hide_keys` hides both.
 #[test]
@@ -82,6 +153,36 @@ fn the_card_and_the_key_list_take_turns() {
     assert!(tiling.card_open() && !tiling.keys_open());
     tiling.tune("hide_keys", serde_json::json!({})).unwrap();
     assert!(!tiling.sheet_open());
+}
+
+/// The output takes another scale: the open sheet stands in its middle
+/// again and keeps the row of the person. Each stayed where the old size
+/// had it.
+#[test]
+fn an_open_sheet_follows_the_size_of_its_output() {
+    let (mut tiling, log) = open_card("card-scale");
+    tiling.card_key("Down").unwrap();
+    let marked = tiling.card.as_ref().unwrap().list.marked();
+    let mut sizes = [[853, 480], [1280, 720]].into_iter();
+    for sheet in [CARD, crate::keys::KEYS] {
+        let [w, h] = sizes.next().unwrap();
+        log.lock().unwrap().clear();
+        let output = serde_json::json!({"name": "X", "size": [w, h], "position": [0, 0],
+            "scale": 1.5, "camera": chora_scene::Transform::default(),
+            "work_area": [0, 0, w, h], "default_work_area": [0, 0, w, h]});
+        let output = serde_json::from_value(output).unwrap();
+        tiling
+            .handle(chora_scene::Event::OutputChanged { output })
+            .unwrap();
+        let made = format!("{{\"create\":{{\"id\":\"{sheet}\"");
+        let drawn = log.lock().unwrap().iter().any(|line| line.contains(&made));
+        assert!(drawn, "{sheet}: {:?}", log.lock().unwrap());
+        assert!(tiling.open.contains(sheet));
+        if sheet == CARD {
+            assert_eq!(tiling.card.as_ref().unwrap().list.marked(), marked);
+            tiling.toggle_keys().unwrap();
+        }
+    }
 }
 
 /// A change of the theme reaches every node that shows a colour: the

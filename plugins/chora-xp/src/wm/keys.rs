@@ -6,7 +6,7 @@ use super::dialogs::Tasked;
 use super::{
     Binding, ClientError, Command, Event, Grab, HELP_TASK, KeyAction, Look, MENU_KEY, MENUS, Mode,
     NodeKind, PressState, PropsUpdate, RpcError, SWITCHER, Switcher, Transform, Value, Window, Wm,
-    add_help, close, give, help, switcher,
+    add_help, app_icon, close, give, help, switcher,
 };
 use chora_kit::actions::perform::{Failure, Host, perform};
 use chora_kit::actions::{Step, System, Turn};
@@ -66,7 +66,8 @@ impl Host for Acting<'_> {
     }
 
     fn keys(&mut self) -> Result<(), Infallible> {
-        self.commands.extend(self.wm.open_help(help::KEYBOARD));
+        self.commands
+            .extend(self.wm.open_help(help::KEYBOARD, None));
         Ok(())
     }
 
@@ -156,6 +157,19 @@ impl Wm {
                 state: PressState::Released,
                 .. // injected: the runtime drops an injected binding key unless it accepts them
             } => self.key_released(&binding),
+            Event::InputButton {
+                binding,
+                state,
+                position,
+                surface,
+                grab,
+                .. // injected: hears drops an injected event unless xp accepts them
+            } if binding == give::MOVE => {
+                self.client_drag(surface.as_deref(), state, position, grab)
+            }
+            Event::InputMoved { binding, position, .. } if binding == give::MOVE => { // injected: hears drops an injected event unless xp accepts them
+                self.dragged(position)
+            }
             Event::InputButton {
                 binding,
                 state,
@@ -269,14 +283,19 @@ impl Wm {
                 .filter(|w| w.shown && w.desktop == self.desktop)
                 .collect();
             windows.sort_by_key(|w| w.minimized);
+            let dirs = chora_kit::xdg::data_dirs();
             let mut entries = windows
                 .into_iter()
                 .map(|w| switcher::Entry {
                     surface: w.surface.clone(),
                     title: w.title.clone(),
-                    icon: self
-                        .icons
-                        .program_sized(w.app_id.as_deref().unwrap_or_default(), 32),
+                    icon: app_icon(
+                        &mut self.icons,
+                        &dirs,
+                        w.app_id.as_deref().unwrap_or_default(),
+                        32,
+                    )
+                    .or_else(|| self.icons.program_sized("", 32)),
                 })
                 .collect::<Vec<_>>();
             if self.has_dialog(Tasked::Help) {

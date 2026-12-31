@@ -108,7 +108,7 @@ impl Mc {
 
     /// Whether mc holds the surface: in a scene, in a region or on its
     /// way into one.
-    fn holds(&self, surface: &str) -> bool {
+    pub(crate) fn holds(&self, surface: &str) -> bool {
         (self.windows.values())
             .chain(self.docks.values())
             .chain(self.fitting.keys())
@@ -335,6 +335,7 @@ impl Mc {
     /// A docked app ended: its region hides, the keyboard goes back.
     /// The scene goes when the app ended too; until then it waits.
     pub(crate) fn forget(&mut self, surface: &str) -> Result<(), ClientError> {
+        self.full.remove(surface);
         if self.fitting.remove(surface).is_some() {
             return Ok(());
         }

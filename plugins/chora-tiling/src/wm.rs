@@ -13,8 +13,10 @@ use chora_scene::SurfaceRequest;
 
 use serde::{Deserialize, Serialize};
 
+mod away;
 mod cover;
 mod drop;
+mod free;
 mod switch;
 
 /// The stacking ranks, from the bottom. As in awesome, the last raised
@@ -37,7 +39,7 @@ const FULLSCREEN_TOP: u8 = 8;
 const ON_TOP: u8 = 9;
 
 /// An output and the tags of it that a window opens on.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct Home {
     output: String,
     tags: u16,
@@ -75,6 +77,19 @@ pub struct Window {
     /// the work area, so that it never ends off-screen.
     #[serde(default)]
     pub at: Option<[i32; 2]>,
+    /// The window that opened this one as its dialog: the dialog lies over
+    /// it, whichever of the two was raised last.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    /// Where the window goes back to when its output is there again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    away: Option<away::Away>,
+    /// The window did not show yet, see [`Wm::make_room`].
+    #[serde(skip)]
+    fresh: bool,
+    /// The size that a window which fills the screen has afterwards.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    free: Option<[i32; 2]>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -103,6 +118,11 @@ impl Output {
     /// The area that the tiles share, beside the open helper panel.
     fn tiles(&self, edge: [i32; 2]) -> Rect {
         layout::shrink(layout::beside(self.area, self.panel), edge)
+    }
+
+    /// Whether a window of its shown tags is minimized.
+    fn hides(&self, window: &Window) -> bool {
+        window.minimized && window.output == self.name && window.tags & self.selected != 0
     }
 }
 
@@ -223,6 +243,9 @@ pub struct Wm {
     pub config: Config,
     pub windows: Vec<Window>,
     pub outputs: Vec<Output>,
+    /// The outputs that went, as they were: one that comes back shows the
+    /// tags and the layouts that it had.
+    gone: Vec<Output>,
     /// The index of the output with the focus.
     current: usize,
     /// Window ids, the most recent focus last.
@@ -245,6 +268,7 @@ impl Wm {
             config,
             windows: Vec::new(),
             outputs: Vec::new(),
+            gone: Vec::new(),
             current: 0,
             history: Vec::new(),
             walk: Walk::default(),
@@ -252,31 +276,9 @@ impl Wm {
         }
     }
 
-    /// Adds an output, or changes its areas. A new output takes the windows
-    /// that have no output.
-    pub fn set_output(&mut self, name: &str, area: Rect, full: Rect) {
-        if let Some(output) = self.outputs.iter_mut().find(|o| o.name == name) {
-            (output.area, output.full) = (area, full);
-            return;
-        }
-        let tag = self.new_tag();
-        self.outputs.push(Output {
-            name: name.into(),
-            area,
-            full,
-            panel: None,
-            selected: 1,
-            previous: 1,
-            tags: vec![tag; self.config.tags],
-        });
-        let names: Vec<String> = self.outputs.iter().map(|o| o.name.clone()).collect();
-        for window in &mut self.windows {
-            if !names.contains(&window.output) {
-                window.output = name.into();
-                window.tags = 1;
-                window.at = None;
-            }
-        }
+    /// Whether the helper panel is open on an output.
+    pub fn panel_open(&self) -> bool {
+        self.outputs.iter().any(|output| output.panel.is_some())
     }
 
     /// Reserves the width of the helper panel `rect` on the output `name`
@@ -289,26 +291,6 @@ impl Wm {
             output.panel = wanted;
         }
         changed
-    }
-
-    /// Removes an output; its windows go to the first other output, or wait
-    /// for the next new output.
-    pub fn remove_output(&mut self, name: &str) {
-        let current = self.outputs.get(self.current).map(|o| o.name.clone());
-        self.outputs.retain(|o| o.name != name);
-        self.current = self
-            .outputs
-            .iter()
-            .position(|o| Some(&o.name) == current.as_ref())
-            .unwrap_or(0);
-        if let Some(first) = self.outputs.first() {
-            let (target, tags) = (first.name.clone(), first.selected.max(1));
-            for window in self.windows.iter_mut().filter(|w| w.output == name) {
-                window.output.clone_from(&target);
-                window.tags = tags;
-                window.at = None;
-            }
-        }
     }
 
     /// Adds a new window on the shown tags of the current output, and
@@ -330,6 +312,10 @@ impl Wm {
             urgent: false,
             size: None,
             at: None,
+            parent: None,
+            away: None,
+            fresh: true,
+            free: None,
         };
         match self.config.new_window {
             NewWindow::Master => self.windows.insert(0, window),
@@ -376,12 +362,16 @@ impl Wm {
     /// tile must move to keep its place.
     pub fn set_size(&mut self, id: &str, size: [i32; 2]) -> bool {
         let floats = self.window(id).is_some_and(|w| !self.tiles(w));
+        let fills = self.fills_area(id, size);
         let Some(window) = self.window_mut(id) else {
             return false;
         };
         let changed = window.size != Some(size);
         window.size = Some(size);
-        changed && floats
+        if changed && !window.fills() && (!fills || window.free == Some(size)) {
+            window.free = None;
+        }
+        changed && (floats || (window.fresh && shown(size)))
     }
 
     /// The place that a drag gave a window in the work area; none for one in
@@ -401,7 +391,7 @@ impl Wm {
     /// on the floating layout, in fullscreen and maximized.
     pub fn floats(&self, id: &str) -> Option<bool> {
         let window = self.window(id)?;
-        let fills = window.fullscreen || window.maximized != (false, false);
+        let fills = window.fills();
         let free = self.layout_of(window) == Some(Layout::Floating);
         (!fills && !free).then_some(window.floating)
     }
@@ -412,6 +402,14 @@ impl Wm {
             window.floating = floating;
         }
         self.focus(id);
+    }
+
+    /// Lets a window float over the one that opened it.
+    pub fn float_over(&mut self, id: &str, parent: &str) {
+        if let Some(window) = self.window_mut(id) {
+            window.parent = Some(parent.into());
+        }
+        self.set_floating(id, true);
     }
 
     /// Hides a window that another client asked to hide with the opacity 0,
@@ -436,11 +434,33 @@ impl Wm {
             }
             return;
         }
-        if self.has(id) {
-            self.raised.retain(|h| h != id);
-            self.raised.push(id.into());
-        }
+        self.raise(id);
         self.focus_only(id);
+    }
+
+    fn raise(&mut self, id: &str) {
+        self.raised.retain(|h| h != id);
+        self.raised.push(id.into());
+    }
+
+    /// Raises the focused window, which the pointer may have focused
+    /// without a raise: a window that fills the screen from now on is the
+    /// one with the keyboard.
+    fn raise_focused(&mut self) {
+        if let Some(id) = self.focused().map(String::from) {
+            self.focus(&id);
+        }
+    }
+
+    /// A window that asks for the person without a press of theirs gets the
+    /// urgent mark, unless it has the focus: they may type elsewhere.
+    pub fn wants(&mut self, id: &str) {
+        if self.focused() == Some(id) {
+            return;
+        }
+        if let Some(window) = self.window_mut(id) {
+            window.urgent = true;
+        }
     }
 
     /// The mark of a window that asks for the person goes once they are
@@ -499,26 +519,32 @@ impl Wm {
         true
     }
 
-    /// A request of a client, for example from its title bar.
+    /// A request of a client, for example from its title bar. A program
+    /// that asks for maximize before its window showed gets a tile: it asks
+    /// at each start, whatever the person has open.
     pub fn request(&mut self, id: &str, request: SurfaceRequest) {
         if request == SurfaceRequest::Activate {
             self.focus(id);
             return;
         }
-        let Some(window) = self.window_mut(id) else {
+        if request == SurfaceRequest::Maximize && !self.committed(id).is_some_and(shown) {
             return;
-        };
-        match request {
-            SurfaceRequest::Fullscreen => {
-                window.fullscreen = true;
-                self.raised.retain(|h| h != id);
-                self.raised.push(id.into());
-            }
+        }
+        self.change(id, |window| match request {
+            SurfaceRequest::Fullscreen => window.fullscreen = true,
             SurfaceRequest::Unfullscreen => window.fullscreen = false,
             SurfaceRequest::Maximize => window.maximized = (true, true),
             SurfaceRequest::Unmaximize => window.maximized = (false, false),
             SurfaceRequest::Minimize => window.minimized = true,
             SurfaceRequest::Activate | SurfaceRequest::Close => {}
+        });
+        let raises = match request {
+            SurfaceRequest::Fullscreen => self.has(id),
+            SurfaceRequest::Maximize => self.focused() == Some(id),
+            _ => false,
+        };
+        if raises {
+            self.raise(id);
         }
     }
 
@@ -541,17 +567,16 @@ impl Wm {
             }
             Own::ToggleFloating => {
                 self.toggle(|w| &mut w.floating);
-                if let Some(id) = self.focused().map(String::from) {
-                    self.focus(&id);
-                }
+                self.raise_focused();
             }
             Own::ToggleFullscreen => {
                 self.toggle(|w| &mut w.fullscreen);
-                if let Some(id) = self.focused().map(String::from) {
-                    self.focus(&id);
-                }
+                self.raise_focused();
             }
-            Own::ToggleMaximized => self.with_focused(toggle_maximized),
+            Own::ToggleMaximized => {
+                self.with_focused(toggle_maximized);
+                self.raise_focused();
+            }
             Own::ToggleMaximizedHorizontal => self.toggle(|w| &mut w.maximized.0),
             Own::ToggleMaximizedVertical => self.toggle(|w| &mut w.maximized.1),
             Own::ToggleOnTop => self.toggle(|w| &mut w.on_top),
@@ -713,13 +738,16 @@ impl Wm {
             self.set_gap(gap);
         }
         let tag = self.new_tag();
-        for output in &mut self.outputs {
+        for output in self.outputs.iter_mut().chain(&mut self.gone) {
             output.tags.resize(count, tag);
             output.selected = nonzero(output.selected & mask);
             output.previous = nonzero(output.previous & mask);
         }
         for window in &mut self.windows {
             window.tags = nonzero(window.tags & mask);
+            if let Some(away) = &mut window.away {
+                away.mask(mask);
+            }
         }
     }
 
@@ -772,11 +800,13 @@ impl Wm {
         let shown = self.shown_on(index).into_iter();
         let windows: Vec<&Window> = shown.map(|i| &self.windows[i]).collect();
         let tiled = self.tiled_on(index);
-        let top_at = self.raised_among(&tiled);
+        let top_at = self.focused_among(&tiled);
         let stacks = matches!(
             tag.layout,
             Layout::Max | Layout::Fullscreen | Layout::Magnifier
         );
+        let raised = tiled.iter().find(|w| Some(&*w.id) == top);
+        let front = if stacks { tiled.get(top_at) } else { raised };
         let TileLook {
             edge,
             half,
@@ -792,15 +822,15 @@ impl Wm {
             tag.params,
         );
         let mut placed = Vec::new();
-        let placed_in = tiled.iter().zip(cells).enumerate();
-        for (i, (window, cell)) in placed_in.filter(|(_, (w, _))| !w.fullscreen) {
+        let placed_in = tiled.iter().zip(cells);
+        for (window, cell) in placed_in.filter(|(w, _)| !w.fullscreen) {
             let [x, y, w, h] = layout::inset_by(cell, half);
             let states = States {
                 tiled: true,
                 activated: Some(&*window.id) == focused,
                 ..States::default()
             };
-            let rank = tiled_rank(window, Some(&*window.id) == top, stacks && i == top_at);
+            let rank = tiled_rank(window, front.is_some_and(|w| w.id == window.id));
             let mut placed_window = placement(window, [x, y], Some([w, h]), states);
             placed_window.radius = radius;
             placed_window.border = border;
@@ -812,16 +842,12 @@ impl Wm {
                 cover::full_rank(window, id == top, id == cover)
             } else {
                 let over = cover.is_some_and(|c| self.raised_after(&window.id, c));
-                cover::float_rank(window, id == top, over)
+                let keyed = stacks && id == focused && window.fills();
+                cover::float_rank(window, id == top, over).max(if keyed { TILED_TOP } else { 0 })
             };
-            let look = (
-                self.config.gaps().0,
-                self.config.look.radius,
-                self.config.look.border,
-            );
-            placed.push((rank, float(window, output, id == focused, look)));
+            placed.push((rank, self.stepped(window, output, id == focused)));
         }
-        placed
+        self.over_parents(placed)
     }
 
     /// The windows of an output that take a tile. A fullscreen window that
@@ -939,10 +965,11 @@ impl Wm {
             .collect()
     }
 
-    /// The position of the last raised window among windows, or 0. The max,
-    /// fullscreen and magnifier layouts show this tiled window.
-    fn raised_among(&self, windows: &[&Window]) -> usize {
-        self.raised
+    /// The position of the window among `windows` that had the focus last,
+    /// or 0. The max, fullscreen and magnifier layouts show this tile, so
+    /// that the keys never go to one that they hide.
+    fn focused_among(&self, windows: &[&Window]) -> usize {
+        self.history
             .iter()
             .rev()
             .find_map(|id| windows.iter().position(|w| w.id == *id))
@@ -1046,9 +1073,18 @@ impl Wm {
     /// Whether the window is minimized on the current tags, so that
     /// `restore_minimized` brings it back.
     fn restores(&self, window: &Window) -> bool {
-        (self.outputs.get(self.current)).is_some_and(|output| {
-            window.minimized && window.output == output.name && window.tags & output.selected != 0
-        })
+        (self.outputs.get(self.current)).is_some_and(|output| output.hides(window))
+    }
+
+    /// The layout of each output and how many windows of its shown tags are
+    /// minimized, for a panel.
+    pub fn layouts(&self) -> Vec<(Layout, usize)> {
+        let outputs = self.outputs.iter();
+        let of = |output: &Output| {
+            let hidden = self.windows.iter().filter(|w| output.hides(w)).count();
+            (output.tags[first_tag(output.selected)].layout, hidden)
+        };
+        outputs.map(of).collect()
     }
 
     /// How many windows of the current tags are minimized.
@@ -1079,10 +1115,8 @@ impl Wm {
     }
 
     fn with_focused(&mut self, change: impl FnOnce(&mut Window)) {
-        if let Some(id) = self.focused().map(String::from)
-            && let Some(window) = self.window_mut(&id)
-        {
-            change(window);
+        if let Some(id) = self.focused().map(String::from) {
+            self.change(&id, change);
         }
     }
 
@@ -1164,7 +1198,7 @@ impl Wm {
     /// none for one that tiles, fills the screen or is maximized.
     pub fn free_area(&self, id: &str) -> Option<[i32; 4]> {
         let window = self.window(id)?;
-        let fills = window.fullscreen || window.maximized != (false, false);
+        let fills = window.fills();
         let output = self.outputs.iter().find(|o| o.name == window.output)?;
         (!fills && !self.tiles(window)).then_some(output.area)
     }
@@ -1255,24 +1289,9 @@ impl Wm {
     /// parse is skipped; the configuration may have other tags now.
     pub fn restore(&mut self, group: &BTreeMap<String, String>, windows: &[(String, String)]) {
         for output in &mut self.outputs {
-            let kept = group
-                .get(&format!("{TAGS_KEY}{}", output.name))
-                .and_then(|t| serde_json::from_str::<(u16, u16, Vec<KeptTag>)>(t).ok());
-            if let Some((selected, previous, tags)) = kept {
-                (output.selected, output.previous) = (selected, previous);
-                output.tags = tags
-                    .into_iter()
-                    .map(|(layout, master_width, masters, columns)| Tag {
-                        layout,
-                        params: Params {
-                            master_width,
-                            masters,
-                            columns,
-                        },
-                    })
-                    .collect();
-            }
+            output.recall(group);
         }
+        self.recall_gone(group);
         let mut kept: Vec<KeptWindow> = windows
             .iter()
             .filter_map(|(id, text)| {
@@ -1298,6 +1317,11 @@ impl Wm {
             .and_then(|name| self.outputs.iter().position(|o| &o.name == name))
             .unwrap_or(0);
         self.reconfigure(self.config.clone());
+        self.lodge_in(0);
+        let names: Vec<String> = self.outputs.iter().map(|o| o.name.clone()).collect();
+        for name in names {
+            self.bring_back(&name);
+        }
     }
 
     fn window(&self, id: &str) -> Option<&Window> {
@@ -1314,12 +1338,12 @@ fn json(value: &impl Serialize) -> String {
     serde_json::to_string(value).expect("the model always serializes")
 }
 
-/// The stacking rank of a tiled window: `top` is the last raised window,
-/// `shown` the one that a stacking layout shows.
-fn tiled_rank(window: &Window, top: bool, shown: bool) -> u8 {
+/// The stacking rank of a tiled window: `front` is the last raised one, or
+/// the one that a stacking layout shows.
+fn tiled_rank(window: &Window, front: bool) -> u8 {
     if window.on_top {
         ON_TOP
-    } else if top || shown {
+    } else if front {
         TILED_TOP
     } else {
         TILED
@@ -1351,10 +1375,10 @@ fn float(
         (radius, border)
     };
     let [ax, ay, aw, ah] = output.area;
-    let [sw, sh] = window.size.unwrap_or([aw / 2, ah / 2]);
+    let [sw, sh] = window.free.or(window.size).unwrap_or([aw / 2, ah / 2]);
     let (mx, my) = window.maximized;
     let (rw, rh) = (aw - 2 * gap, ah - 2 * gap);
-    let fills = mx || my || sw >= rw || sh >= rh;
+    let asks = mx || my || sw >= rw || sh >= rh || window.free.is_some();
     let (w, h) = (
         if mx { aw } else { sw.min(rw) },
         if my { ah } else { sh.min(rh) },
@@ -1371,7 +1395,7 @@ fn float(
         activated,
         ..States::default()
     };
-    let mut placed = placement(window, at, fills.then_some([w, h]), states);
+    let mut placed = placement(window, at, asks.then_some([w, h]), states);
     placed.radius = radius;
     placed.border = border;
     placed
@@ -1422,6 +1446,11 @@ fn placement(window: &Window, at: [i32; 2], size: Option<[i32; 2]>, states: Stat
             Mark::Line
         },
     }
+}
+
+/// Whether a window with this size has a picture.
+fn shown([w, h]: [i32; 2]) -> bool {
+    w > 0 && h > 0
 }
 
 /// The bit of a tag by its number, from 1.
@@ -1955,6 +1984,23 @@ mod tests {
         wm.act(&Own::FocusUrgent);
         assert_eq!(wm.focused(), Some("b"));
         assert_eq!(wm.shown_windows(), ["b", "a"]);
+    }
+
+    /// A window that shows asks on its own while the person types in
+    /// another one: it gets the mark and no focus. The focused window
+    /// needs no mark.
+    #[test]
+    fn a_window_that_asks_on_its_own_takes_no_focus() {
+        let mut wm = wm(&["a", "b"]);
+        wm.wants("a");
+        assert_eq!(wm.focused(), Some("b"));
+        let mark = |wm: &Wm, id: &str| wm.arrange().iter().find(|t| t.id == id).unwrap().mark;
+        assert_eq!(mark(&wm, "a"), Mark::Urgent);
+        wm.wants("b");
+        assert_eq!(mark(&wm, "b"), Mark::Focus);
+        wm.act(&Own::FocusUrgent);
+        assert_eq!(wm.focused(), Some("a"));
+        assert_eq!(mark(&wm, "a"), Mark::Focus);
     }
 
     #[test]

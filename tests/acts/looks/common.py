@@ -27,10 +27,14 @@ def window_acts(s, focused=True):
 
 
 def door_acts(s, sheet, close="Escape"):
-    """The key list opens by Super+F1 and by Super+/ as the open entry
+    """The key list opens by Super+?, Super+F1 and Super+/ as the open entry
     `sheet` of the look and shuts by `close` (the door cells keys-key and
     keys-alias of tests/doors as acts)."""
-    for keys, name in (("Super+F1", "keys"), ("Super+slash", "keys alias")):
+    for keys, name in (
+        ("Super+question", "keys"),
+        ("Super+F1", "keys F1"),
+        ("Super+slash", "keys alias"),
+    ):
         s.act(
             f"the {name} key opens the key list",
             [key(keys)],

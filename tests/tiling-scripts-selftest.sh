@@ -75,6 +75,56 @@ echo 'echo mic >"$(dirname "$0")/ran"' >"$work/flavors-shared/mic.sh"
 CHORA_FLAVOR_DIR=$copy CHORA_SHARED_DIR=$work/flavors-shared sh -c "$(sed -n 's|^ *"on-click-right": "\(.*mic\.sh.*\)"$|\1|p' "$copy/waybar/config.jsonc" | sed 's/\\"/"/g')"
 [ -e "$work/flavors-shared/ran" ] || fail "a right click on the helper of a copy of the flavor finds no mic.sh"
 
+fresh_runtime run-german
+cat >"$work/bin/waybar" <<'FAKE'
+#!/bin/sh
+cp "$2" "$SEEN"
+FAKE
+for hours in 24 12; do
+    sed "s/^call)/get) echo $hours ;;\n&/" "$work/bin/choractl" >"$work/clock-choractl"
+    mkdir -p "$work/clock"
+    install -m 755 "$work/clock-choractl" "$work/clock/choractl"
+    SEEN=$work/seen.json PATH=$work/clock:$work/bin:$PATH XDG_RUNTIME_DIR=$work/run-german HOME=$work/home \
+        timeout 20 sh "$flavor/waybar/waybar.sh" "$flavor/waybar" >"$work/german.out" 2>&1
+    format=$(jq -r '.clock.format // empty' "$work/seen.json")
+    [ -n "$format" ] || format=$(sed -n 's/^ *"format": "\({:.*%H:%M}\)".*/\1/p' "$flavor/waybar/config.jsonc")
+    case $format in
+    "{:L%a "* | "{0:L%a %d %b} {0:%I:%M %p}") ;;
+    *) fail "the clock of $hours hours has the English names of the days in every language: $format" ;;
+    esac
+done
+printf '#!/bin/sh\nexit 0\n' >"$work/bin/waybar"
+
+fresh_runtime run-share
+printf '#!/bin/sh\necho "$@"; cat\n' >"$work/bin/fuzzel"
+chmod +x "$work/bin/fuzzel"
+chooser=$(sed -n 's/^chooser_cmd=//p' "$repo/dist/portal/xdg-desktop-portal-wlr" | sed "s|/usr/share/chora/flavors|$repo/flavors|")
+shares() {
+    printf 'Monitor: A\n' | env -u CHORA_SHARED_DIR PATH="$work/bin:$PATH" XDG_RUNTIME_DIR="$work/run-share" \
+        CHORA_FLAVOR_DIR="$repo/flavors/$1" LC_ALL="$2" sh -c "$chooser" 2>&1
+}
+for look in tiling:fuzzel.ini xp:theme/fuzzel.ini; do
+    asked=$(shares "${look%%:*}" C)
+    case $asked in
+    *"--config $repo/flavors/${look%%:*}/${look#*:} "*"--width 80"*"Monitor: A") ;;
+    *) fail "the list of what to share has not the look of ${look%%:*}: $asked" ;;
+    esac
+done
+mkdir -p "$work/run-share/chora-mc"
+touch "$work/run-share/chora-mc/fuzzel.ini"
+asked=$(shares mc de_DE.UTF-8)
+case $asked in
+*"--config $work/run-share/chora-mc/fuzzel.ini "*"--prompt Teilen "*) ;;
+*) fail "the list of what to share has not the look that mc wrote, in German: $asked" ;;
+esac
+
+fresh_runtime run-nested
+# shellcheck disable=SC2016
+printf '#!/bin/sh\necho "$CHORA_FLAVOR_DIR" >"%s/flavor-dir"\n' "$work" >"$work/bin/waybar"
+env -u CHORA_FLAVOR_DIR PATH="$work/bin:$PATH" XDG_RUNTIME_DIR="$work/run-nested" HOME="$work/home" \
+    timeout 20 sh "$flavor/waybar/waybar.sh" "$flavor/waybar" >"$work/nested.out" 2>&1
+[ "$(cat "$work/flavor-dir")" = "$flavor" ] || fail "without CHORA_FLAVOR_DIR the commands of the bar find no scripts: '$(cat "$work/flavor-dir")'"
+
 fresh_runtime run-wallpaper
 (
     umask 022

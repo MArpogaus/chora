@@ -74,7 +74,7 @@ impl Tiling {
     }
 
     /// The first key of an action of tiling, spelled as in the key list.
-    fn key_of(&self, own: &Own) -> Option<String> {
+    pub(super) fn key_of(&self, own: &Own) -> Option<String> {
         (self.wm.config.common.bindings.iter())
             .find(|(_, action)| matches!(action, Action::Look(bound) if bound == own))
             .map(|(key, _)| {
@@ -126,8 +126,9 @@ pub(super) fn layout_methods() -> Vec<ExportMethod> {
         ),
         runtime::method(
             "show_settings",
-            "Shows the settings of every view (light or dark, sound, clock, motion), or hides them, as the binding does.",
-            json!({}),
+            "Shows the settings of every view (light or dark, sound, clock, motion), or hides them, as the binding does. With `row` they show with that row chosen, also when they show already.",
+            json!({"row": {"enum": chora_kit::rows::Row::ALL.map(chora_kit::rows::Row::id),
+                "description": "The row that the arrows change."}}),
             &[],
         ),
         runtime::privileged(

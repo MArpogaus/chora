@@ -13,6 +13,10 @@ sudo dnf install ./chora-*.rpm          # Fedora
 sudo pacman -U ./chora-*.pkg.tar.zst    # Arch Linux
 ```
 
+**Arch Linux must wait.** Arch has libdisplay-info 0.4, and the library
+Smithay, which chora is built on, takes only versions below 0.4. Until Smithay
+takes 0.4, pacman refuses the package, and a build from source fails.
+
 On an image-based system, layer the RPM and reboot:
 
 ```bash
@@ -20,30 +24,50 @@ rpm-ostree install ./chora-*.rpm
 systemctl reboot
 ```
 
+Then log out. The login screen offers four sessions: "chora" is the tiling
+look, "chora (Windows XP)", "chora (mc)" and "chora (construct)" are the others.
+
+The same command with a newer file updates chora; log out and in to run it.
+`sudo dnf downgrade ./chora-OLD.rpm` goes back, `sudo dnf remove chora`
+removes it. In the home stay `~/.config/chora`, `~/.local/state/chora`, and of
+the voice agent `~/.config/containers/systemd/` and
+`~/.config/systemd/user/graphical-session.target.wants/chora-voice.service`.
+Older versions brought `texlive-tex-gyre`, which chora needs no more:
+`sudo dnf remove texlive-tex-gyre`.
+
 The package installs the core `chora`, the tool `choractl`, the plugins
 and the session files. It also holds the voice agent `chora-voice` and
 the experiments `chora-mc` and `chora-construct`.
 
 ## Other programs
 
-The packages require two programs, which the package manager installs:
+The packages require these programs, which the package manager installs:
 
 - fuzzel 1.11 or later: the launcher of the tiling look; 1.11 is the
   first version with mouse selection.
 - fontconfig: chora-mc looks up its font faces with it.
+- on Arch Linux also foot, waybar and jq: without them the tiling look has no
+  terminal and no bar. The RPM recommends them.
 
 Every look locks the screen with swaylock, and by itself with swayidle: after
 5 minutes and before sleep. swaylock has to be 1.8 or later: older ones do
-not say when the screen is locked, and nothing locks. Without them a closed lid opens to your windows.
+not say when the screen is locked, and nothing locks.
 The tiling look also starts waybar, fuzzel, swaybg, kanshi and foot. The RPM
 recommends all but fuzzel.
 The terminal of the tiling look and of chora-mc needs foot 1.26 or later:
 older versions do not know the sections for the colors of the themes.
-On Arch Linux, install them as optional dependencies:
+
+`dnf` installs all that the RPM recommends. pacman installs no optional
+program by itself. This command installs them all:
 
 ```bash
-sudo pacman -S --asdeps uwsm foot waybar swaybg swayidle swaylock kanshi
+sudo pacman -S --asdeps uwsm swaybg swayidle swaylock kanshi \
+  grim slurp wf-recorder wl-clipboard libnotify xdg-utils xwayland-satellite \
+  xdg-desktop-portal-wlr xdg-desktop-portal-gtk inter-font ttf-dejavu \
+  ttf-jetbrains-mono python pipewire podman bubblewrap
 ```
+
+`pacman -Qi chora` says what each of them is for.
 
 [uwsm](https://github.com/Vladimir-csp/uwsm) is optional. The session
 "chora (uwsm)" shows on the login screen only when uwsm is installed.
@@ -100,8 +124,9 @@ lists the folders.
 
 ## Build from source
 
-You need the Rust toolchain of `rust-toolchain.toml` and the headers of
-the system libraries, on Fedora the packages of
+You need Rust and the headers of the system libraries. `rustup` (on Fedora
+`sudo dnf install rustup`, then `rustup-init`) fetches the Rust of
+`rust-toolchain.toml` at the first build. The headers on Fedora are the packages of
 `dist/fedora-build-requires.txt`:
 
 ```bash
@@ -132,8 +157,10 @@ Put the binaries on `PATH`. The plugins start programs with
 | `~/.config/chora/clients.yaml` | names and grants of client sockets |
 | `~/.config/chora/views/` | views; `login.yaml` loads at each login, for example the settings of the touchpad |
 
-`chora-tiling --print-config` prints every option. Copy the output into
-the file and change it there. The full list is in
+`chora-tiling --print-config` prints every option. Write only the options
+that you change to the file. A copy of the whole output also holds the list
+`bindings`, which replaces the keys of the look, so that the new keys of the
+next version do nothing. The full list is in
 [Configuration](configuration.md).
 
 ## First start

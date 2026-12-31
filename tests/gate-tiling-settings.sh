@@ -2,7 +2,7 @@
 # The doors to the settings of tiling: the entry Settings of the launcher
 # opens the card, as Super+S does, so the mouse reaches it. The last line
 # of the card (tests/gate-settings-rows.sh has the rows above it) opens
-# chora-tiling.yaml in the terminal editor: $EDITOR, else vi, in foot. The key list shows the
+# chora-tiling.yaml in the terminal editor: $EDITOR, else nano, in foot. The key list shows the
 # settings above MOD+Ctrl+r, which reads the file again. The card is in the
 # scene, unseen, before it has the keyboard: a key waits for the keyboard.
 # A new window closes the key list, so the list waits for the windows of both
@@ -22,7 +22,7 @@ grep -qx 'Name=Settings' "$entry" || fail "$entry has no Name=Settings"
 
 fakes=$XDG_CONFIG_HOME/fakes
 mkdir -p "$fakes"
-for editor in editor vi; do
+for editor in editor nano; do
     cat >"$fakes/$editor" <<SH
 #!/bin/sh
 echo "$editor \$*" >>"$XDG_CONFIG_HOME/edited"
@@ -47,10 +47,10 @@ ok "the entry Settings of the launcher opens the card of the settings"
 key Super+s
 until_ok card 60 || fail "Super+s opens no card"
 key e
-until_ok "grep -q '^vi ' '$XDG_CONFIG_HOME/edited' 2>/dev/null" 60 || fail "the last line started no vi: $(edited)"
-[ "$(edited)" = "vi $file" ] || fail "the editor was started as '$(edited)', not 'vi $file'"
+until_ok "grep -q '^nano ' '$XDG_CONFIG_HOME/edited' 2>/dev/null" 60 || fail "the last line started no nano: $(edited)"
+[ "$(edited)" = "nano $file" ] || fail "the editor was started as '$(edited)', not 'nano $file'"
 card && fail "the card stays over the editor"
-ok "the last line of the card opens $file in vi when EDITOR is not set"
+ok "the last line of the card opens $file in nano when EDITOR is not set"
 
 : >"$XDG_CONFIG_HOME/edited"
 rm "$file"

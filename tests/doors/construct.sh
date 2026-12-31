@@ -44,6 +44,7 @@ doors_window
 until_ok 'ctl query id:construct-look | jq -e "length > 0" >/dev/null' 40 || fail "no space"
 
 keys_open() { ctl query id:construct-help 2>/dev/null | jq -e '.[0].visible' >/dev/null; }
+settings_open() { ctl query id:construct-settings 2>/dev/null | jq -e '.[0].visible' >/dev/null; }
 keys_close() {
     key Escape
     until_ok '! keys_open' 20
@@ -123,14 +124,14 @@ check_volume_key() {
     marked '^wpctl set-mute'
 }
 
-cell_keys_key() { walking_and_flown check_keys Super+F1; }
+cell_keys_key() { walking_and_flown check_keys Super+question; }
 cell_keys_alias() { walking_and_flown check_keys Super+slash; }
 cell_keys_names() {
     local chord bad=0 seen
     key Super+F1
     until_ok keys_open 20 || return 1
     seen=$(chords)
-    for chord in Super+F1 Super+Space Super+A Super+Shift+Esc Super+Shift+E Print Vol+ Vol- Mute; do
+    for chord in "Super+?" Super+Space Super+A Super+Shift+Esc Super+Shift+E Print Vol+ Vol- Mute; do
         grep -qx -- "$chord" <<<"$seen" || bad=1
     done
     ! grep -q -- "Super+Alt+" <<<"$seen" || bad=1
@@ -206,7 +207,13 @@ cell_volume_door() {
     until_ok 'door_says construct-door-volume-text "Volume 50%"' 20 || return 1
     unmark
     click_door construct-door-volume
-    marked '^wpctl set-mute'
+    until_ok settings_open 20 || return 1
+    grep -q '^wpctl set-' "$marks" && return 1
+    key Right
+    marked '^wpctl set-volume'
+    local status=$?
+    key Escape
+    until_ok '! settings_open' 20 && return "$status"
 }
 cell_window_mouse() {
     into_pane && window_mouse

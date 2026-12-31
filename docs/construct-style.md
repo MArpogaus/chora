@@ -62,10 +62,10 @@ rule 5.
     | Role | Light | Dark | Threshold |
     |------|-------|------|-----------|
     | `text` | 15.4 | 11.6 | 7.0 |
-    | `muted` | 6.8 | 5.7 | 4.5 |
-    | `accent` | 3.8 | 3.1 | 3.0 (graphics only) |
+    | `muted` | 6.8 | 5.8 | 4.5 |
+    | `accent` | 3.7 | 3.1 | 3.0 (graphics only) |
 
-    On the bare floor and the sky, `accent` reaches 3.8 or more in both
+    On the bare floor and the sky, `accent` reaches 3.4 or more in both
     themes. A unit test computes these ratios from `construct.yaml` and
     fails below a threshold.
 
@@ -235,8 +235,8 @@ mockups rendered over real captures.
 24. **Materialise, do not move.** A surface appears over 160 ms while
     its blur rises over 200 ms, and disappears over 120 ms. The island
     grows into the chat over 240 ms. Nothing bounces, slides or scales.
-25. **One help for every look.** `Super+F1`, with `Super+/` as a
-    silent alias, opens the bindings overlay. `F1` opens it too, in the walk and while a cube stands
+25. **One help for every look.** `Super+?`, with `Super+F1` and `Super+/` as
+    silent aliases, opens the bindings overlay. `F1` opens it too, in the walk and while a cube stands
     back (the setting `bindings` in
     [Configuration](configuration.md#chora-construct-experimental) says when
     the construct holds F1 elsewhere). The hint `All keys` opens the list and

@@ -70,8 +70,7 @@ struct Args {
     /// it exists, or the default.
     #[arg(long)]
     config: Option<PathBuf>,
-    /// Stretches the time of the magic lamp and of the cube by a factor,
-    /// to show them slowly.
+    /// Stretches the time of the magic lamp by a factor, to show it slowly.
     #[arg(long, value_name = "FACTOR", default_value_t = 1.0)]
     slow_motion: f64,
     /// Manages only this output, by name, and leaves the others to other
@@ -108,6 +107,7 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(hint) = settings.broken().and_then(config::migration_hint) {
         crate::log::log_warn!("{hint}");
     }
+    settings.tell(wm::NAME);
     let exe = std::env::current_exe().and_then(std::fs::canonicalize).ok();
     let dir = assets::resolve(
         args.theme.clone(),

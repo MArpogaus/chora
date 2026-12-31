@@ -123,11 +123,11 @@ impl Wm {
             return Vec::new();
         };
         let w = &self.windows[i];
-        let (maximized, minimized) = (w.maximized(), w.minimized);
+        let (fills, minimized) = (w.fills(), w.minimized);
         if self.looks.is_empty() {
             self.refresh_looks();
         }
-        let entries = context::system(maximized, minimized, &self.looks);
+        let entries = context::system(fills, minimized, &self.looks);
         let commands = self.show_menu(entries, point);
         self.sys_window = Some(surface.into());
         self.context_opened(Some(surface));
@@ -187,6 +187,11 @@ impl Wm {
         let (maximized, minimized) = (self.windows[i].maximized(), self.windows[i].minimized);
         match sys {
             context::Sys::Restore if minimized => self.activate(&surface),
+            context::Sys::Restore if self.windows[i].fullscreen.is_some() => {
+                let mut commands = self.activate(&surface);
+                commands.extend(self.end_fullscreen(&surface));
+                commands
+            }
             context::Sys::Restore | context::Sys::Maximize => {
                 let mut commands = self.activate(&surface);
                 if maximized == (sys == context::Sys::Restore) {
@@ -350,17 +355,19 @@ impl Wm {
         let away: Vec<(&str, bool)> = self
             .windows
             .iter()
+            .filter(|w| w.desktop == self.desktop)
             .map(|w| (w.surface.as_str(), w.minimized))
             .collect();
-        match desktop_plan(&self.hidden, &shown, &away) {
+        let plan = desktop_plan(&self.hidden, &shown, &away);
+        let elsewhere = |w: &window::Window| w.desktop != self.desktop;
+        let windows = &self.windows;
+        (self.hidden).retain(|h| windows.iter().any(|w| w.surface == *h && elsewhere(w)));
+        match plan {
             Plan::Away(surfaces) => {
-                self.hidden.clone_from(&surfaces);
+                self.hidden.extend_from_slice(&surfaces);
                 surfaces.iter().flat_map(|s| self.minimize(s)).collect()
             }
-            Plan::Back(surfaces) => {
-                self.hidden.clear();
-                surfaces.iter().flat_map(|s| self.activate(s)).collect()
-            }
+            Plan::Back(surfaces) => surfaces.iter().flat_map(|s| self.activate(s)).collect(),
         }
     }
 
@@ -432,7 +439,7 @@ impl Wm {
         let mut chosen = self.windows_on(&output.unwrap_or_default());
         chosen.retain(|&i| {
             let w = &self.windows[i];
-            w.shown && !w.minimized && w.desktop == self.desktop
+            w.shown && !w.minimized && w.desktop == self.desktop && w.fullscreen.is_none()
         });
         let tiles = columns.map(|c| window::tile(chosen.len(), area, c));
         let icons = self.icon_strip(area);

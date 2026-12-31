@@ -32,6 +32,7 @@ cap	Return	Enter
 cap	KP_Enter	Enter
 cap	space	Space
 cap	slash	/
+cap	question	?
 cap	period	.
 cap	Left	←
 cap	Right	→

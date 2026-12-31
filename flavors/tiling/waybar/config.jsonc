@@ -2,16 +2,21 @@
 // the power icon) have no tooltip: a click shows what they open at once,
 // and a tooltip under a pointer at rest would stand over a tile after the
 // launcher or a new window took the focus. Only modules that need no IPC of sway
-// and only words of a person: the nine custom/tagN and custom/layout ask
-// chora-tiling for the tags and the layout (tag.sh, layout.sh) when
-// chora-tiling sends SIGRTMIN+1 to waybar after a change, at once, and every
-// 5 seconds in case a signal is lost; custom/volume asks wpctl for the
-// volume every second, and at once after its own click or wheel
-// (SIGRTMIN+3): a click mutes, the wheel changes it, and a tooltip says why
-// there is no sound (and only then); custom/helper shows the word of the
-// helper door (helper.sh), at once when the assistant tells that it changed
-// (SIGRTMIN+2) and every 2 seconds in case a signal is lost, and a click
+// and only words of a person. Nothing asks often while nobody does anything:
+// chora-tiling signals a change at once, and the modules ask again every 30
+// seconds in case a signal is lost. After SIGRTMIN+1 custom/tags, which shows
+// nothing, asks chora-tiling once for all tags (tags.sh) and has each
+// custom/tagN read its line (SIGRTMIN+5), and custom/layout asks for the
+// layout (layout.sh). custom/helper shows the word of the
+// helper door (helper.sh), again when the assistant tells that it changed
+// (SIGRTMIN+2), and a click
 // opens the chat and a right click switches the microphone, as its key does.
+// custom/looks asks which looks run (looks.sh) when one comes or goes
+// (SIGRTMIN+4). custom/volume runs on and prints the volume when PipeWire tells
+// of a change (volume.sh); without pw-dump it runs again every 5 seconds, and
+// at once after its own wheel, a volume key or the slider (SIGRTMIN+3): a click
+// opens the settings at the slider, the wheel changes it, and a tooltip says why
+// there is no sound (and only then).
 // waybar.sh starts waybar with this file on the
 // outputs of chora-tiling only. The bar is in the bottom layer, so that a
 // full-screen window covers it on its own output.
@@ -22,78 +27,85 @@
   "margin-top": 8,
   "margin-left": 12,
   "margin-right": 12,
-  "modules-left": ["custom/apps", "custom/looks", "custom/sep1", "custom/tag1", "custom/tag2", "custom/tag3", "custom/tag4", "custom/tag5", "custom/tag6", "custom/tag7", "custom/tag8", "custom/tag9", "custom/sep2", "custom/layout"],
+  "modules-left": ["custom/apps", "custom/looks", "custom/sep1", "custom/tags", "custom/tag1", "custom/tag2", "custom/tag3", "custom/tag4", "custom/tag5", "custom/tag6", "custom/tag7", "custom/tag8", "custom/tag9", "custom/sep2", "custom/layout"],
   "modules-center": ["clock"],
   "modules-right": ["custom/helper", "custom/volume", "network", "battery", "tray", "custom/sep3", "custom/keys", "custom/settings", "custom/power"],
-  "custom/tag1": {
-    "exec": "sh \"$CHORA_FLAVOR_DIR/waybar/tag.sh\" 1",
+  "custom/tags": {
+    "exec": "sh \"$CHORA_FLAVOR_DIR/waybar/tags.sh\" $PPID",
     "return-type": "json",
-    "interval": 5,
+    "interval": 30,
     "signal": 1,
+    "tooltip": false
+  },
+  "custom/tag1": {
+    "exec": "sed -n 1p \"$CHORA_PANEL/tags-$WAYBAR_OUTPUT_NAME\"",
+    "return-type": "json",
+    "interval": "once",
+    "signal": 5,
     "on-click": "choractl call tiling view_tag '{\"tag\": 1}'",
     "tooltip": false
   },
   "custom/tag2": {
-    "exec": "sh \"$CHORA_FLAVOR_DIR/waybar/tag.sh\" 2",
+    "exec": "sed -n 2p \"$CHORA_PANEL/tags-$WAYBAR_OUTPUT_NAME\"",
     "return-type": "json",
-    "interval": 5,
-    "signal": 1,
+    "interval": "once",
+    "signal": 5,
     "on-click": "choractl call tiling view_tag '{\"tag\": 2}'",
     "tooltip": false
   },
   "custom/tag3": {
-    "exec": "sh \"$CHORA_FLAVOR_DIR/waybar/tag.sh\" 3",
+    "exec": "sed -n 3p \"$CHORA_PANEL/tags-$WAYBAR_OUTPUT_NAME\"",
     "return-type": "json",
-    "interval": 5,
-    "signal": 1,
+    "interval": "once",
+    "signal": 5,
     "on-click": "choractl call tiling view_tag '{\"tag\": 3}'",
     "tooltip": false
   },
   "custom/tag4": {
-    "exec": "sh \"$CHORA_FLAVOR_DIR/waybar/tag.sh\" 4",
+    "exec": "sed -n 4p \"$CHORA_PANEL/tags-$WAYBAR_OUTPUT_NAME\"",
     "return-type": "json",
-    "interval": 5,
-    "signal": 1,
+    "interval": "once",
+    "signal": 5,
     "on-click": "choractl call tiling view_tag '{\"tag\": 4}'",
     "tooltip": false
   },
   "custom/tag5": {
-    "exec": "sh \"$CHORA_FLAVOR_DIR/waybar/tag.sh\" 5",
+    "exec": "sed -n 5p \"$CHORA_PANEL/tags-$WAYBAR_OUTPUT_NAME\"",
     "return-type": "json",
-    "interval": 5,
-    "signal": 1,
+    "interval": "once",
+    "signal": 5,
     "on-click": "choractl call tiling view_tag '{\"tag\": 5}'",
     "tooltip": false
   },
   "custom/tag6": {
-    "exec": "sh \"$CHORA_FLAVOR_DIR/waybar/tag.sh\" 6",
+    "exec": "sed -n 6p \"$CHORA_PANEL/tags-$WAYBAR_OUTPUT_NAME\"",
     "return-type": "json",
-    "interval": 5,
-    "signal": 1,
+    "interval": "once",
+    "signal": 5,
     "on-click": "choractl call tiling view_tag '{\"tag\": 6}'",
     "tooltip": false
   },
   "custom/tag7": {
-    "exec": "sh \"$CHORA_FLAVOR_DIR/waybar/tag.sh\" 7",
+    "exec": "sed -n 7p \"$CHORA_PANEL/tags-$WAYBAR_OUTPUT_NAME\"",
     "return-type": "json",
-    "interval": 5,
-    "signal": 1,
+    "interval": "once",
+    "signal": 5,
     "on-click": "choractl call tiling view_tag '{\"tag\": 7}'",
     "tooltip": false
   },
   "custom/tag8": {
-    "exec": "sh \"$CHORA_FLAVOR_DIR/waybar/tag.sh\" 8",
+    "exec": "sed -n 8p \"$CHORA_PANEL/tags-$WAYBAR_OUTPUT_NAME\"",
     "return-type": "json",
-    "interval": 5,
-    "signal": 1,
+    "interval": "once",
+    "signal": 5,
     "on-click": "choractl call tiling view_tag '{\"tag\": 8}'",
     "tooltip": false
   },
   "custom/tag9": {
-    "exec": "sh \"$CHORA_FLAVOR_DIR/waybar/tag.sh\" 9",
+    "exec": "sed -n 9p \"$CHORA_PANEL/tags-$WAYBAR_OUTPUT_NAME\"",
     "return-type": "json",
-    "interval": 5,
-    "signal": 1,
+    "interval": "once",
+    "signal": 5,
     "on-click": "choractl call tiling view_tag '{\"tag\": 9}'",
     "tooltip": false
   },
@@ -107,7 +119,8 @@
   "custom/looks": {
     "exec": "sh \"$CHORA_FLAVOR_DIR/waybar/looks.sh\"",
     "return-type": "json",
-    "interval": 2,
+    "interval": 30,
+    "signal": 4,
     "tooltip": false,
     "on-click": "setsid -f choractl run -- chora-tiling --launch looks"
   },
@@ -118,14 +131,14 @@
     "align": 0.5,
     "exec": "sh \"$CHORA_FLAVOR_DIR/waybar/layout.sh\"",
     "return-type": "json",
-    "interval": 5,
+    "interval": 30,
     "signal": 1,
     "on-click": "choractl call tiling next_layout"
   },
   "custom/helper": {
     "exec": "sh \"$CHORA_FLAVOR_DIR/waybar/helper.sh\"",
     "return-type": "json",
-    "interval": 2,
+    "interval": 30,
     "signal": 2,
     "tooltip": false,
     "on-click": "choractl call tiling show_helper",
@@ -153,18 +166,18 @@
     "on-click": "setsid -f choractl run -- chora-tiling --launch power"
   },
   "clock": {
-    "format": "{:%a %d %b %H:%M}",
+    "format": "{:L%a %d %b %H:%M}",
     "tooltip-format": "<tt>{calendar}</tt>",
     "calendar": {
       "format": {"today": "<b><u>{}</u></b>"}
     }
   },
   "custom/volume": {
-    "exec": "sh \"$CHORA_FLAVOR_DIR/waybar/volume.sh\"",
+    "exec": "exec setpriv --pdeathsig TERM sh \"$CHORA_FLAVOR_DIR/waybar/volume.sh\"",
     "return-type": "json",
-    "interval": 1,
+    "restart-interval": 5,
     "signal": 3,
-    "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle; kill -s RTMIN+3 $PPID",
+    "on-click": "choractl call tiling show_settings '{\"row\": \"sound\"}'",
     "on-scroll-up": "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+; kill -s RTMIN+3 $PPID",
     "on-scroll-down": "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-; kill -s RTMIN+3 $PPID"
   },

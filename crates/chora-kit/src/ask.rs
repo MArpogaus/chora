@@ -26,13 +26,33 @@ pub fn answer_call(params: &Value) -> Value {
 /// How long after it appeared or moved a button takes no click.
 pub const GUARD: Duration = Duration::from_millis(400);
 
-/// The keys that answer a physical question.
+/// The keys that answer a physical question; empty when another client
+/// holds them, so that only the buttons answer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Keys {
     /// The key that allows.
     pub yes: String,
     /// The key that refuses.
     pub no: String,
+}
+
+impl Keys {
+    /// Whether a press of the keys answers.
+    #[must_use]
+    pub fn held(&self) -> bool {
+        !self.yes.is_empty() && !self.no.is_empty()
+    }
+
+    /// The hint beside a field while the question waits: typing does not
+    /// answer, these keys or the buttons do.
+    #[must_use]
+    pub fn typed_line(&self, language: Language) -> String {
+        if !self.held() {
+            return Word::KeysTaken.text(language).to_owned();
+        }
+        let (yes, no) = (show_key(&self.yes), show_key(&self.no));
+        say(language, Word::TypedYes, &[("yes", &yes), ("no", &no)])
+    }
 }
 
 impl Default for Keys {
@@ -159,6 +179,8 @@ pub enum Part {
     Detail,
     /// The keys that answer.
     KeyLine,
+    /// The keys are those of another program; the buttons answer.
+    KeysTaken,
     /// The note that a spoken yes does not count.
     NoVoiceYes,
 }
@@ -312,7 +334,11 @@ impl Card {
             parts.push((Part::Detail, question.detail.clone()));
         }
         if question.physical {
-            parts.push((Part::KeyLine, key_line(language, &question.keys)));
+            parts.push(if question.keys.held() {
+                (Part::KeyLine, key_line(language, &question.keys))
+            } else {
+                (Part::KeysTaken, Word::KeysTaken.text(language).to_owned())
+            });
             parts.push((Part::NoVoiceYes, Word::NoVoiceYes.text(language).to_owned()));
         }
         parts
@@ -404,6 +430,20 @@ mod tests {
                 .iter()
                 .all(|(p, _)| !matches!(p, Part::KeyLine | Part::NoVoiceYes))
         );
+    }
+
+    /// A client can hold the keys before the question comes: the card named
+    /// keys that answered nothing, and typing sent the person to them.
+    #[test]
+    fn a_card_without_its_keys_sends_the_person_to_the_buttons() {
+        let question = physical("", "");
+        let taken = "Click Yes or No. Another program has the keys.";
+        assert_eq!(question.keys.typed_line(Language::En), taken);
+        let parts = Card::new(question, Instant::now()).parts(Language::En);
+        assert_eq!(parts[3], (Part::KeysTaken, taken.to_owned()));
+        assert!(parts.iter().all(|(part, _)| *part != Part::KeyLine));
+        let named = Keys::default().typed_line(Language::En);
+        assert!(named.contains("Alt+Y"), "{named}");
     }
 
     #[test]

@@ -37,7 +37,7 @@ xp = [
 [tiling]
 "action brightness down" = "the screen of a tour has no brightness: tests/test_media_keys.py"
 "action brightness up" = "the screen of a tour has no brightness: tests/test_media_keys.py"
-"action run loginctl lock-session" = "nobody can unlock the session of a tour: tests/doors, lock-key"
+"action run chora-tiling --launch power lock" = "nobody can unlock the session of a tour: tests/doors, lock-key"
 "method window.give" = "a window goes to another look: chapter handover"
 
 [xp]

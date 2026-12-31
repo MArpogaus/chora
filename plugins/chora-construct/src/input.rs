@@ -11,6 +11,7 @@ use super::{
     give, space, window_flown_into,
 };
 use chora_kit::wm::focus;
+use chora_scene::SurfaceRequest;
 
 /// The notice of a window manager that did not take a window, with the
 /// reason from the error.
@@ -301,7 +302,8 @@ impl Construct {
         }
     }
 
-    /// The events of the voice agent and of the watchdog, then the input.
+    /// The events of the voice agent and of the watchdog, the requests of a
+    /// window, then the input.
     pub(crate) fn other(&mut self, event: Event) -> Result<(), ClientError> {
         self.count_client(&event)?;
         match event {
@@ -329,6 +331,11 @@ impl Construct {
             {
                 self.manager_client(&event)
             }
+            Event::SurfaceRequested {
+                surface,
+                request: request @ (SurfaceRequest::Fullscreen | SurfaceRequest::Unfullscreen),
+                ..
+            } => self.full_screen(&surface, request == SurfaceRequest::Fullscreen),
             Event::EffectsDropped { client } if client == NAME => self.shaders_gone(),
             Event::LayersDropped { nodes, .. } => {
                 if !nodes.is_empty() {
@@ -342,7 +349,8 @@ impl Construct {
 
     /// A client connected or went: `clients` follows (co-79 r8). When it
     /// is the face manager, what the give key does changed, so the hints
-    /// are drawn anew (rcrr8-1).
+    /// are drawn anew (rcrr8-1). The program list goes after the window of
+    /// the chosen program, or without a choice: no later window is its.
     fn count_client(&mut self, event: &Event) -> Result<(), ClientError> {
         let name = match event {
             Event::ClientConnected { name } => {
@@ -351,6 +359,8 @@ impl Construct {
             }
             Event::ClientDisconnected { name } => {
                 self.clients.remove(name);
+                self.launched
+                    .take_if(|_| name == chora_kit::launcher::CLIENT);
                 name
             }
             _ => return Ok(()),
@@ -465,9 +475,10 @@ impl Construct {
                 };
             }
             Event::InputMoved { position, .. } => return self.moved(self.local(position)), // injected: Construct::event drops an injected pointer event first
-            Event::PointerEntered { node, .. } => {
+            Event::PointerEntered { node, moved, .. } => {
             // injected: Construct::event drops an injected pointer event first
-                let hovered = self.own_window(&node).then_some(node);
+                let points = moved || self.pane_left().is_none();
+                let hovered = (points && self.own_window(&node)).then_some(node);
                 if hovered != self.hovered {
                     self.hovered = hovered;
                     return self.frame();

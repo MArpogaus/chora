@@ -204,3 +204,40 @@ fn a_press_before_the_desktop_stands_gives_xp_the_keyboard() {
     assert!(takes_keys(true, None), "nobody has the keys");
     assert!(super::super::EVENTS.contains(&"output.pressed"));
 }
+
+/// The core tells a press before it tells that the walk let the keys go,
+/// so xp takes them when it hears that, whether the desktop stood at the
+/// press or not. It takes nothing when nobody pressed, or when another node
+/// has the keys by then.
+#[test]
+fn a_press_told_before_the_walk_let_go_gives_xp_the_keyboard() {
+    let core = chora_kit::testing::FakeCore::start();
+    let calls = core.record(|method, params| Some(format!("{method} {params}")));
+    let mut wm = super::super::tests::wm_on_kit_core(&core, "desk-press-first");
+    let node = |node: Option<&str>| {
+        let owner = node.map(|_| "construct");
+        serde_json::from_value(json!({"event": "focus.node", "node": node, "owner": owner}))
+            .unwrap()
+    };
+    let mut takes_keys = |awaited: bool, pressed: bool, then: Option<&str>| {
+        wm.desk.awaited = awaited;
+        wm.event(node(Some("walk"))).unwrap();
+        if pressed {
+            let press = json!({"event": "output.pressed", "output": "X"});
+            wm.event(serde_json::from_value(press).unwrap()).unwrap();
+        }
+        if pressed && !awaited {
+            let (_, commands) = wm.desktop_pressed(super::LEFT_BUTTON, [9.0, 9.0], None);
+            wm.apply(commands).unwrap();
+        }
+        calls.lock().unwrap().clear();
+        wm.event(node(then)).unwrap();
+        wm.event(node(None)).unwrap();
+        let sent = std::mem::take(&mut *calls.lock().unwrap()).join(" ");
+        sent.contains(super::super::KEYS)
+    };
+    assert!(takes_keys(true, true, None), "the desktop comes later");
+    assert!(takes_keys(false, true, None), "the desktop stands");
+    assert!(!takes_keys(true, true, Some("chat")), "the chat has them");
+    assert!(!takes_keys(false, false, None), "nobody pressed");
+}

@@ -1,7 +1,8 @@
 # The configuration of chora-tiling. It lists every option, and the
 # bindings use every action at least once. `chora-tiling --print-config` prints this
-# file. Copy it to ~/.config/chora/chora-tiling.yaml and change it there,
-# or change it with the method settings.set, which rewrites the file.
+# file. Write the options that you change, and no others, to
+# ~/.config/chora/chora-tiling.yaml, or change them with the method
+# settings.set, which rewrites the file.
 # Edits by hand apply on the method settings.reload or MOD+Ctrl+r.
 # The bindings follow the default keymap of the awesome window manager.
 
@@ -24,9 +25,8 @@ look:
   # The width of the border around each window, outside it; 0 for none. The
   # max and fullscreen layouts have none.
   border: 2
-  # Whether changes move over time (a window opens in 300 ms, slides to its
-  # tile or into view with a tag in 300 ms, new gaps fade in 600 ms, the focus mark cross-fades in
-  # 120 ms); false makes every change at once. Shadows under the windows.
+  # Whether changes move over time (a window opens, slides to its tile or
+  # into view with a tag in 220 ms, the focus mark cross-fades in 120 ms); false makes every change at once. Shadows under the windows.
   animations: true
   shadows: true
   # Colours that replace those of the theme, each #rrggbb: base, surface,
@@ -166,8 +166,7 @@ bindings:
   MOD+space: {run: chora-tiling --launch fuzzel}
   MOD+r: {run: chora-tiling --launch fuzzel}
   MOD+a: {run: chora-chat}
-  # swayidle of the tiling flavor runs swaylock on this request
-  MOD+Shift+Escape: {run: loginctl lock-session}
+  MOD+Shift+Escape: {run: chora-tiling --launch power lock}
   # The power menu: Lock, Log out, Restart, Shut down.
   MOD+Shift+e: {run: chora-tiling --launch power}
   # A screenshot of the output, or of an area, in ~/Pictures/Screenshots and
@@ -185,15 +184,16 @@ bindings:
   XF86MonBrightnessDown: {brightness: down}
   # The plugin
   # The settings of every view: light or dark, sound, clock, motion. Its
-  # last line opens this file in the terminal editor ($EDITOR, else vi);
+  # last line opens this file in the terminal editor ($EDITOR, else nano or vi);
   # MOD+Ctrl+r reads the file again.
   MOD+s: settings
   MOD+comma: settings
   MOD+Ctrl+r: reload
   MOD+F1: keys
   MOD+slash: keys
+  MOD+question: keys
 
-# The words of a binding in the key list (MOD+F1): the binding as it is
+# The words of a binding in the key list (MOD+question): the binding as it is
 # spelled above, and its words, as in `MOD+Return: Open a terminal`.
 # Without an entry a binding gets the words of its action, in the language
 # of the session, and a program of your own its command.

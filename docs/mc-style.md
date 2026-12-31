@@ -49,8 +49,7 @@ change it there, not here.
 ## Color
 
 6. **Three roles.** `text` is for content. `muted` is for panel titles,
-   labels, notes, the scene number and its bar. `faint` is for hairlines
-   and for an agent that rests. Do not set text that people must read in
+   labels, notes, the scene number and its bar. `faint` is for hairlines. Do not set text that people must read in
    `faint`. Text colors keep their contrast on the page: `text` at
    least 7:1 and `muted`, `accent` and the four state colors at least
    4.5:1, in both themes; a test of the default checks it.
@@ -117,17 +116,17 @@ change it there, not here.
 ## The margin column
 
 16. **The key list.** The column ends with six rows of a key and its
-    words under a hairline and the head `Keys`: the key in `text` with
+    words, seven on the page of a window, under a hairline and the head `Keys`: the key in `text` with
     weight 500, the words in `muted`, both in the style `margin`, on the
     baseline grid. It shows until the user hides the column with
     `Super+n`; then `Show column` stands in the footer and a click brings
-    it back. `Super+F1` shows all keys in its place. The list is on
-    `Super+F1`, not on `F1`, because a plain F1 belongs to a program in a
+    it back. `Super+?` shows all keys in its place. The list is on
+    `Super+?`, not on `F1`, because a plain F1 belongs to a program in a
     scene and needs the grant `input.grab-any`.
     The full list goes by task, in the words of the six rows. It names
     the lock, the power menu, the screenshot and the volume keys too,
     and the give keys in one row, `Super+Alt+1-4`;
-    `Super+slash` is a silent alias of `Super+F1`. A key is spelled one
+    `Super+F1` and `Super+slash` are silent aliases of `Super+?`. A key is spelled one
     way on every page and in the list: a letter in capital, `Super+A`.
     While the full list
     shows, the column holds only the state line above it, so that the
@@ -176,8 +175,8 @@ change it there, not here.
     state word of `hud.set`. A click of the person mutes the microphone.
     While it is muted the badge of the host or its figure turns it on. When the agent
     does not switch, or the press was injected, the line says so.
-18. **One focus mark.** What a click acts on shows a bar of 2 by 20
-    pixels in `text`, 12 pixels left of it, while the pointer is over it:
+18. **One focus mark.** What a click acts on shows a bar 2
+    pixels wide and as high as the capitals in `text`, 12 pixels left of it, while the pointer is over it:
     no underline, no fill and no change of color. A word flush right in a
     head, `Esc  Close` and `Show`, takes its own box and its own bar, not
     those of the row.

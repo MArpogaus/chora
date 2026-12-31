@@ -1,12 +1,13 @@
 //! The end of a connection: its nodes, its grace time and its output.
 
-use super::{GRACE, MAX_OUTPUT, State};
+use super::{Conn, GRACE, MAX_OUTPUT, State};
 use chora_scene::{
     Event,
     ipc::{Message, RpcError},
 };
 
 use serde_json::Value;
+use smithay::reexports::calloop::{Interest, Mode, PostAction, generic::Generic};
 
 impl State {
     /// Removes the nodes, the cameras and the assets of a client name, and
@@ -106,6 +107,7 @@ impl State {
         loop {
             let closing = self.ipc_write();
             if closing.is_empty() {
+                self.ipc_await_room();
                 return;
             }
             for conn in closing {
@@ -114,7 +116,29 @@ impl State {
         }
     }
 
-    /// Writes the output of every connection and returns those to close.
+    /// Wakes the event loop when a client took some of the output that its
+    /// socket had no room for: nothing else would on a still screen. This
+    /// watches a copy of the socket, since the reader may be gone.
+    fn ipc_await_room(&mut self) {
+        let waits = |conn: &Conn| !conn.output.is_empty() && !conn.awaits_room;
+        let waiting = self.ipc.conns.iter_mut().filter(|(_, conn)| waits(conn));
+        waiting.for_each(|(&id, conn)| {
+            let Ok(watched) = conn.stream.try_clone() else {
+                return;
+            };
+            let source = Generic::new(watched, Interest::WRITE, Mode::Level);
+            let inserted = self.loop_handle.insert_source(source, move |_, _, state| {
+                if let Some(conn) = state.ipc.conns.get_mut(&id) {
+                    conn.awaits_room = false;
+                }
+                Ok(PostAction::Remove)
+            });
+            conn.awaits_room = inserted.is_ok();
+        });
+    }
+
+    /// Writes the output of every connection and returns those to close. One
+    /// whose client is gone closes only after the lines that it still sent.
     fn ipc_write(&mut self) -> Vec<u64> {
         let transactions = &self.transactions;
         let methods = &self.methods;
@@ -122,7 +146,11 @@ impl State {
             .conns
             .iter_mut()
             .filter_map(|(id, conn)| {
-                let broken = !conn.flush();
+                let mut broken = !conn.flush();
+                if broken && !conn.overflow && conn.has_line() {
+                    conn.output.clear();
+                    broken = false;
+                }
                 if broken && conn.overflow {
                     tracing::warn!(
                         id,

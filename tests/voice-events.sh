@@ -6,7 +6,8 @@
 # "The HUD host chora-assistant draws the voice HUD of mc"; the unit test
 # the_host_draws_the_voice_status of chora-mc). So the script reads the
 # events with `choractl events`, and checks that mc shows no agent
-# `voice`. The agent runs without audio and with servers that do not
+# `voice`. A mute of the microphone goes out with the state, and a restart
+# of the agent keeps it. The agent runs without audio and with servers that do not
 # answer.
 #
 # Usage: tests/voice-events.sh   (needs the debug binaries, or BIN)
@@ -56,9 +57,12 @@ set +a
 ctl() { "$bin/choractl" --name check "$@"; }
 until ctl call mc agent.list >/dev/null 2>&1; do sleep 0.2; done
 
-PATH=$bin:$PATH "$bin/chora-voice" >"$tmp/voice.log" 2>&1 &
-voice=$!
-until ctl call voice state >/dev/null 2>&1; do sleep 0.2; done
+start_voice() {
+    PATH=$bin:$PATH "$bin/chora-voice" >>"$tmp/voice.log" 2>&1 &
+    voice=$!
+    until ctl call voice state >/dev/null 2>&1; do sleep 0.2; done
+}
+start_voice
 
 ctl events voice.state >"$tmp/events" &
 watcher=$!
@@ -79,15 +83,17 @@ for line in open(sys.argv[1]):
     if event.get("client") == "voice" and "name" not in data:
         print(data.get("state", ""))' "$tmp/events"
 }
-for call in sleep:asleep wake:listening; do
-    ctl call voice "${call%%:*}" >/dev/null
+becomes() {
     for _ in $(seq 25); do
-        [[ $(event_states | tail -1) == "${call#*:}" ]] && break
+        [[ $("$1" | tail -1) == "$2" ]] && return
         sleep 0.2
     done
-    got=$(event_states | tail -1)
-    [[ $got == "${call#*:}" ]] || {
-        echo "FAIL: after voice ${call%%:*}, the last voice.state is '$got', not ${call#*:}" >&2
+    return 1
+}
+for call in sleep:asleep wake:listening; do
+    ctl call voice "${call%%:*}" >/dev/null
+    becomes event_states "${call#*:}" || {
+        echo "FAIL: after voice ${call%%:*}, the last voice.state is '$(event_states | tail -1)', not ${call#*:}" >&2
         cat "$tmp/events" >&2
         exit 1
     }
@@ -98,6 +104,34 @@ for call in sleep:asleep wake:listening; do
     }
     echo "ok: mc shows no agent voice after voice ${call%%:*}"
 done
+mic_events() {
+    python3 -c '
+import json, sys
+for line in open(sys.argv[1]):
+    event = json.loads(line)
+    muted = (event.get("data") or {}).get("muted")
+    if event.get("client") == "voice" and muted:
+        print(str(muted["mic"]).lower())' "$tmp/events"
+}
+for mic in true false true; do
+    ctl call voice mute "{\"mic\": $mic}" >/dev/null
+    becomes mic_events "$mic" || {
+        echo "FAIL: no voice.state says that the mute of the mic is $mic" >&2
+        cat "$tmp/events" >&2
+        exit 1
+    }
+    echo "ok: voice.state says that the mute of the mic is $mic"
+done
+pkill -P "$voice" 2>/dev/null || true
+kill "$voice"
+wait "$voice" 2>/dev/null || true
+start_voice
+ctl call voice state | tr -d ' \n' | grep -q '"muted":{"mic":true' || {
+    echo "FAIL: a restart of the agent turned the muted mic on" >&2
+    exit 1
+}
+echo "ok: a restart of the agent keeps the mic muted"
+ctl call voice mute '{"mic": false}' >/dev/null
 kill $watcher
 grep -q '"event":"voice.state".*"client":"voice"' "$tmp/events" || {
     echo "FAIL: choractl events saw no voice.state" >&2

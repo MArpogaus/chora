@@ -9,6 +9,8 @@ use chora_scene::OutputInfo;
 pub struct Screen {
     /// The output name.
     pub output: String,
+    /// All of the output, for a window on the full screen.
+    whole: Rect,
     /// The area of the output for windows and the bar.
     area: Rect,
     /// The height at the bottom of the area that a bar takes.
@@ -37,6 +39,12 @@ impl Kind {
     }
 }
 
+/// All of an output in scene coordinates.
+fn whole(output: &OutputInfo) -> Rect {
+    let ([x, y], [w, h]) = (output.position, output.size);
+    [x, y, w, h]
+}
+
 /// The area of a screen, with the bar; 1280 by 800 before the first output
 /// is known.
 #[must_use]
@@ -56,6 +64,7 @@ impl Screen {
     pub fn new(output: &OutputInfo, bottom: i32) -> Self {
         Self {
             output: output.name.clone(),
+            whole: whole(output),
             area: output.layout_area(),
             bottom,
             kind: Kind::of(output),
@@ -68,6 +77,12 @@ impl Screen {
         self.area
     }
 
+    /// All of the output.
+    #[must_use]
+    pub fn whole(&self) -> Rect {
+        self.whole
+    }
+
     /// The part of the area above the bar.
     #[must_use]
     pub fn usable(&self) -> Rect {
@@ -77,6 +92,7 @@ impl Screen {
 
     /// Takes the new area of the output.
     pub fn resize(&mut self, output: &OutputInfo) {
+        self.whole = whole(output);
         self.area = output.layout_area();
     }
 

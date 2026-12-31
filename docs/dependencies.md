@@ -72,11 +72,14 @@ The core speaks these protocols, so existing tools work unchanged:
   desktop portal over the window that asks), `viewporter`, `fractional-scale`,
   `linux-dmabuf`, `presentation-time`, `xdg-output`, `cursor-shape`, data
   device, `primary-selection`.
+- **Clipboard tools:** `ext-data-control` and `wlr-data-control`, for
+  `wl-copy`, `wl-paste` and a clipboard history. The version of
+  wl-clipboard in Fedora 43 knows only the second.
 - **Shells and widgets:** `wlr-layer-shell`, `ext-foreign-toplevel-list`,
   `wlr-foreign-toplevel-management`, `xdg-activation`.
 - **Desktop integration:** `ext-session-lock`, `ext-idle-notify`,
   `idle-inhibit`, `text-input`, `input-method`, `pointer-constraints`,
-  `relative-pointer`, `wlr-output-management`.
+  `pointer-gestures`, `relative-pointer`, `wlr-output-management`.
 - **Capture:** `ext-image-copy-capture` and `wlr-screencopy`.
 - **Isolation:** `wp-security-context-v1`.
 
@@ -84,7 +87,7 @@ The core speaks these protocols, so existing tools work unchanged:
 
 | Tool | Role |
 |------|------|
-| `xwayland-satellite` | Xwayland as a separate process |
+| `xwayland-satellite` | Xwayland as a separate process, 0.8.1 or later for `-nolisten` |
 | `xdg-desktop-portal-wlr` | screen sharing |
 | Quickshell, waybar, eww, AGS/Astal | bars, panels, widgets |
 | fuzzel, wofi | launchers |

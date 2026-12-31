@@ -16,6 +16,7 @@ mod config;
 mod content;
 mod exports;
 mod fonts;
+mod fullscreen;
 mod keys;
 mod layout;
 mod level;
@@ -129,8 +130,8 @@ struct Args {
     #[arg(long = "output", value_name = "NAME")]
     output: Option<String>,
     /// Manages the windows of its output: claims the work area, so that
-    /// the core gives it new windows. Without it mc only shows its
-    /// scenes, as the source of the panes of another plugin.
+    /// the core gives it new windows. Without it mc claims no
+    /// area, and another window manager keeps its windows.
     #[arg(long)]
     manage_windows: bool,
 }
@@ -328,6 +329,8 @@ struct Mc {
     appeared: Vec<String>,
     /// The window of an app scene, by scene.
     windows: HashMap<String, String>,
+    /// The windows that have the full screen (see [`fullscreen`]).
+    full: BTreeSet<String>,
     /// Which surfaces are mc's, and where they came from (`kit::wm::book`).
     book: chora_kit::wm::Book,
     /// The scenes that go when their app ends: those of `app.open` and of
@@ -497,10 +500,9 @@ fn play(args: &Args) -> Result<(), Box<dyn std::error::Error>> {
     if args.output.is_some() {
         mc.page_keys = keys::PageKeys::Bound;
     }
+    chora_kit::display::start(&mut mc)?;
     mc.start(methods)?;
-    if let Some(err) = mc.settings.broken().map(str::to_owned) {
-        mc.notice("Settings", &err);
-    }
+    mc.settings.tell(NAME);
     loop {
         let event = mc.rt.conn.next_event()?;
         if let Some((call, err)) = spoofs_voice(&event) {
@@ -556,6 +558,7 @@ impl Mc {
             settings,
             dir,
             windows: HashMap::new(),
+            full: BTreeSet::new(),
             book: chora_kit::wm::Book::new(NAME, false),
             transient: BTreeSet::new(),
             programs: chora_kit::xdg::data_dirs(),
@@ -636,7 +639,7 @@ const ASSISTANT: &str = "assistant";
 /// `assistant.chat` says where the HUD host shows its chat, and
 /// `assistant.chat.keyboard` when its field takes the keyboard, and
 /// `assistant.word` when the word in the header has another width.
-const EVENTS: [&str; 28] = [
+const EVENTS: [&str; 29] = [
     chora_kit::system::EVENT,
     "voice.*",
     "focus.changed",
@@ -662,6 +665,7 @@ const EVENTS: [&str; 28] = [
     "surface.destroyed",
     "surface.changed",
     "surface.detached",
+    "surface.requested",
     "node.requested",
     "output.changed",
     "output.removed",
@@ -724,6 +728,9 @@ impl Plugin for Mc {
             {
                 self.apply(vec![Command::Close { surface: node }])
             }
+            Event::SurfaceRequested {
+                surface, request, ..
+            } => self.requested(&surface, request),
             Event::SurfaceChanged {
                 surface,
                 size: Some(size),
@@ -1799,6 +1806,36 @@ mod tests {
         mc.windows.insert("agenda".into(), "s1".into());
         let back = mc.keyboard_back();
         assert_eq!(back.first(), Some(&chora_kit::wm::focus::give("s1")));
+    }
+
+    /// The HUD host ended with the chat open: the keyboard waited for a
+    /// field that was gone, and the next host did not hear where the chat
+    /// goes.
+    #[test]
+    fn the_chat_goes_with_its_host() {
+        use chora_kit::runtime::Plugin as _;
+        let (mut mc, _) = crate::testing::mc("chat-host-gone", [1280, 800]);
+        mc.windows.insert("agenda".into(), "s1".into());
+        mc.windows.insert("morning".into(), "s2".into());
+        mc.show("agenda", true).unwrap();
+        let chat = serde_json::json!({"output": "test", "open": true});
+        mc.emitted("assistant.chat", "assistant", chat.clone())
+            .unwrap();
+        let keys = serde_json::json!({"on": true});
+        mc.emitted("assistant.chat.keyboard", "assistant", keys)
+            .unwrap();
+        mc.event(chora_scene::Event::ClientDisconnected {
+            name: "assistant".into(),
+        })
+        .unwrap();
+        assert!(!mc.chat.open && !mc.chat.keys);
+        assert_eq!(mc.focus.surface.as_deref(), Some("s1"));
+        assert_eq!(mc.chat_slot(), None);
+        mc.show("morning", true).unwrap();
+        assert_eq!(mc.focus.surface.as_deref(), Some("s2"));
+        mc.emitted("assistant.chat", "assistant", chat).unwrap();
+        let sent = mc.slot_sent.as_ref().and_then(|(_, rect)| *rect);
+        assert!(sent.is_some(), "the next host hears where its chat goes");
     }
 
     /// With the voice HUD to the host the first line of the column stays

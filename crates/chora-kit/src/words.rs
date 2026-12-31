@@ -111,6 +111,8 @@ pub enum Word {
     Injected,
     /// The detail of a question does not fit on the card.
     TooLong,
+    /// Another program has the keys that answer.
+    KeysTaken,
     /// Typed text does not answer.
     TypedYes,
     /// Typed text does not answer, beside a card that names the keys.
@@ -187,6 +189,8 @@ pub enum Word {
     NoWpctl,
     /// No sound output device is there.
     NoOutputDevice,
+    /// The sound server does not answer.
+    NoSoundAnswer,
     /// A change of the volume failed.
     ChangeFailed,
     /// A typed key that does nothing in the construct; `{key}` shows the
@@ -216,6 +220,11 @@ pub enum Word {
     /// The one row of the Looks menu while no window has the focus: there
     /// is nothing to move.
     NoWindowToMove,
+    /// The title of the notice for a setting that applies but is not in its
+    /// file.
+    NotSaved,
+    /// How long such a setting holds; the file.
+    NotSavedFile,
     /// A line typed before a helper was picked from the list.
     PickFirst,
     /// The entry of the list that starts a helper for a project.
@@ -271,7 +280,7 @@ pub enum Word {
 }
 
 /// Every word, for the checks of the tests.
-pub const ALL: [Word; 108] = [
+pub const ALL: [Word; 112] = [
     Word::Asleep,
     Word::Listening,
     Word::Thinking,
@@ -305,6 +314,7 @@ pub const ALL: [Word; 108] = [
     Word::NoAnswer,
     Word::Injected,
     Word::TooLong,
+    Word::KeysTaken,
     Word::TypedYes,
     Word::TypingNoAnswer,
     Word::Waiting,
@@ -342,6 +352,7 @@ pub const ALL: [Word; 108] = [
     Word::SoundUnavailable,
     Word::NoWpctl,
     Word::NoOutputDevice,
+    Word::NoSoundAnswer,
     Word::ChangeFailed,
     Word::KeysWalk,
     Word::DropHere,
@@ -354,6 +365,8 @@ pub const ALL: [Word; 108] = [
     Word::MoveThisWindowTo,
     Word::NoOtherLook,
     Word::NoWindowToMove,
+    Word::NotSaved,
+    Word::NotSavedFile,
     Word::PickFirst,
     Word::NewHelper,
     Word::NoWindowToGive,
@@ -428,6 +441,7 @@ impl Word {
             Self::NoAnswer => "No answer in time. Refused.",
             Self::Injected => "Please use your own mouse or keyboard.",
             Self::TooLong => "Too long to show. Refused.",
+            Self::KeysTaken => "Click Yes or No. Another program has the keys.",
             Self::TypedYes => "Typing does not answer. Press {yes} or {no}, or click Yes or No.",
             Self::TypingNoAnswer => "Typing does not answer.",
             Self::Greeting => {
@@ -473,6 +487,7 @@ impl Word {
             Self::SoundUnavailable => "Sound unavailable",
             Self::NoWpctl => "wpctl not found",
             Self::NoOutputDevice => "No output device",
+            Self::NoSoundAnswer => "No answer",
             Self::ChangeFailed => "Change failed",
             Self::KeysWalk => "The keys walk here. {key} shows them all.",
             Self::DropHere => "Drop a window here",
@@ -485,6 +500,8 @@ impl Word {
             Self::MoveThisWindowTo => "Move this window to ",
             Self::NoOtherLook => "No other look is running",
             Self::NoWindowToMove => "No window to move",
+            Self::NotSaved => "Setting not saved",
+            Self::NotSavedFile => "It holds until you log off. {file} stays as it is.",
             Self::PickFirst => "Pick a helper first: type its number and press Enter, or click it.",
             Self::NewHelper => "New helper for {project}",
             Self::NoWindowToGive => "No window to give.",
@@ -550,6 +567,7 @@ impl Word {
             Self::NoAnswer => "Keine Antwort rechtzeitig. Abgelehnt.",
             Self::Injected => "Bitte mit eigener Maus oder Tastatur antworten.",
             Self::TooLong => "Zu lang zum Anzeigen. Abgelehnt.",
+            Self::KeysTaken => "Ja oder Nein klicken. Ein anderes Programm hat die Tasten.",
             Self::TypedYes => {
                 "Tippen beantwortet die Frage nicht. {yes} oder {no} drücken oder Ja oder Nein klicken."
             }
@@ -597,6 +615,7 @@ impl Word {
             Self::SoundUnavailable => "Ton nicht verfügbar",
             Self::NoWpctl => "wpctl nicht gefunden",
             Self::NoOutputDevice => "Kein Ausgabegerät",
+            Self::NoSoundAnswer => "Keine Antwort",
             Self::ChangeFailed => "Änderung fehlgeschlagen",
             Self::KeysWalk => "Hier bewegen die Tasten die Ansicht. {key} zeigt alle.",
             Self::DropHere => "Fenster hier ablegen",
@@ -609,6 +628,8 @@ impl Word {
             Self::MoveThisWindowTo => "Dieses Fenster verschieben nach ",
             Self::NoOtherLook => "Kein anderer Look läuft",
             Self::NoWindowToMove => "Kein Fenster zum Verschieben",
+            Self::NotSaved => "Einstellung nicht gespeichert",
+            Self::NotSavedFile => "Sie gilt bis zum Abmelden. {file} bleibt, wie sie ist.",
             Self::PickFirst => {
                 "Wählen Sie zuerst einen Helfer: Nummer eingeben und Enter drücken, oder anklicken."
             }

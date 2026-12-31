@@ -2,11 +2,11 @@
 //! that were raised before it. A window that floats over it, as the one
 //! that asks for a file, leaves it as it is; a tile that is raised over it
 //! ends its fullscreen, so that no window lies half under the others while
-//! the bar is away.
+//! the bar is away. A dialog lies over the window that opened it.
 
 use super::{
-    FLOATING, FULLSCREEN, FULLSCREEN_COVER, FULLSCREEN_TOP, MAXIMIZED, ON_TOP, OVER_COVER, TOP,
-    Window, Wm,
+    FLOATING, FULLSCREEN, FULLSCREEN_COVER, FULLSCREEN_TOP, MAXIMIZED, ON_TOP, OVER_COVER,
+    Placement, TOP, Window, Wm, shown,
 };
 
 /// The rank of a window that floats: `top` when it is the last raised
@@ -56,6 +56,63 @@ impl Wm {
         at(id) > at(other)
     }
 
+    /// Puts the placements of an output in their order and lifts each
+    /// floating dialog that lies below the window that opened it right above that
+    /// window: the program waits for the answer, so the dialog must show.
+    /// Windows in a ring have no order, so the turns have an end.
+    pub(super) fn over_parents(&self, mut placed: Vec<(u8, Placement)>) -> Vec<(u8, Placement)> {
+        placed.sort_by_key(|(rank, _)| *rank);
+        let parent_above = |placed: &[(u8, Placement)], at: usize| {
+            let window = self.window(&placed[at].1.id)?;
+            let floats = !window.fills() && !self.tiles(window);
+            let parent = window.parent.as_deref().filter(|_| floats)?;
+            let above = placed[at..].iter().position(|(_, p)| p.id == parent)?;
+            Some((at, at + above))
+        };
+        for _ in 0..placed.len() * placed.len() {
+            let lies_below = |at| parent_above(&placed, at);
+            let Some((dialog, parent)) = (0..placed.len()).rev().find_map(lies_below) else {
+                break;
+            };
+            placed[dialog].0 = placed[parent].0;
+            placed[dialog..=parent].rotate_left(1);
+        }
+        placed
+    }
+
+    /// Puts the maximized windows of an output back into the tiles when a
+    /// new tile shows its first picture there: it would lie over a part of
+    /// them, and the other tiles behind them. By then a dialog floats, and
+    /// a program is on the tag where it was started.
+    pub fn make_room(&mut self) {
+        let comes = |w: &&Window| w.fresh && w.size.is_some_and(shown) && self.shows(w);
+        let new: Vec<String> = (self.windows.iter().filter(comes))
+            .map(|w| w.id.clone())
+            .collect();
+        for id in new {
+            if let Some(window) = self.window_mut(&id) {
+                window.fresh = false;
+            }
+            self.make_room_for(&id);
+        }
+    }
+
+    fn make_room_for(&mut self, id: &str) {
+        let tile = self.window(id).filter(|w| self.tiles(w));
+        let Some(output) = tile.map(|w| w.output.clone()) else {
+            return;
+        };
+        let fills = |w: &&Window| {
+            w.output == output && w.maximized == (true, true) && !w.on_top && self.shows(w)
+        };
+        let full: Vec<String> = (self.windows.iter().filter(fills))
+            .map(|w| w.id.clone())
+            .collect();
+        for id in &full {
+            self.change(id, |window| window.maximized = (false, false));
+        }
+    }
+
     /// Ends the fullscreen of the windows that a tile was raised over.
     pub fn end_covered(&mut self) {
         for index in 0..self.outputs.len() {
@@ -71,76 +128,4 @@ impl Wm {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::{Own, SurfaceRequest, Wm, tests::wm};
-
-    fn order(wm: &mut Wm) -> Vec<String> {
-        wm.end_covered();
-        wm.arrange().into_iter().map(|p| p.id).collect()
-    }
-
-    fn full(wm: &Wm, id: &str) -> bool {
-        wm.window(id).unwrap().fullscreen
-    }
-
-    /// Super+Return over a fullscreen window: every window lay over it,
-    /// each in its tile, and the bar was away.
-    #[test]
-    fn a_tile_over_a_fullscreen_window_ends_the_fullscreen() {
-        let mut wm = wm(&["a", "b"]);
-        wm.act(&Own::ToggleFullscreen);
-        order(&mut wm);
-        assert!(full(&wm, "b"));
-        wm.add_window("c");
-        order(&mut wm);
-        assert!(!full(&wm, "b"));
-        assert_eq!(wm.focused(), Some("c"));
-    }
-
-    #[test]
-    fn a_dialog_stands_over_a_fullscreen_window_that_covers_the_rest() {
-        let mut wm = wm(&["a", "f", "b"]);
-        wm.set_floating("f", true);
-        wm.focus("b");
-        wm.act(&Own::ToggleFullscreen);
-        wm.add_window("d");
-        wm.set_floating("d", true);
-        assert_eq!(order(&mut wm), ["a", "f", "b", "d"]);
-        assert!(full(&wm, "b"));
-        wm.add_window("e");
-        wm.set_floating("e", true);
-        assert_eq!(order(&mut wm), ["a", "f", "b", "d", "e"]);
-    }
-
-    /// The pointer focuses without a raise: a window that fills the screen
-    /// from there comes to the top, also when its program asks for it.
-    #[test]
-    fn a_window_that_goes_fullscreen_is_raised() {
-        for by_key in [true, false] {
-            let mut wm = wm(&["a", "b"]);
-            wm.pointer_focus("a", false, true, false);
-            if by_key {
-                wm.act(&Own::ToggleFullscreen);
-            } else {
-                wm.request("a", SurfaceRequest::Fullscreen);
-            }
-            assert_eq!(order(&mut wm), ["b", "a"]);
-            assert!(full(&wm, "a"));
-        }
-    }
-
-    #[test]
-    fn another_tag_and_a_window_on_top_leave_the_fullscreen() {
-        let mut wm = wm(&["a", "b", "o"]);
-        wm.act(&Own::ToggleOnTop);
-        wm.focus("b");
-        wm.act(&Own::ToggleFullscreen);
-        wm.act(&Own::ViewTag(2));
-        wm.add_window("c");
-        order(&mut wm);
-        wm.act(&Own::ViewTag(1));
-        wm.focus("o");
-        assert_eq!(order(&mut wm).last().unwrap(), "o");
-        assert!(full(&wm, "b"));
-    }
-}
+mod tests;

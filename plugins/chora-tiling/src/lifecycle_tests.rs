@@ -55,6 +55,26 @@ fn open_with(core: &FakeCore, tiling: &mut Tiling, id: &str, facts: &Value) {
         .unwrap();
 }
 
+/// A program activates its window on its own while the person types in
+/// another one: the keyboard stays. A window that they asked for, as with
+/// a start of a program that runs already, gets it.
+#[test]
+fn only_a_window_that_the_person_asked_for_takes_the_focus() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "asked");
+    for id in ["s1", "s2"] {
+        open(&core, &mut tiling, id);
+    }
+    for (asked, focused) in [(false, "s2"), (true, "s1")] {
+        let event = json!({"event": "surface.requested", "surface": "s1",
+            "request": "activate", "asked": asked});
+        tiling
+            .handle(serde_json::from_value(event).unwrap())
+            .unwrap();
+        assert_eq!(tiling.wm.focused(), Some(focused), "asked {asked}");
+    }
+}
+
 /// A window opens on the tag where the person started its program, and the
 /// keyboard stays where they are now; one that tiling did not start opens
 /// there.
@@ -94,6 +114,109 @@ fn the_dialog_of_a_window_floats() {
     assert_eq!(tiling.wm.focused(), Some("s2"));
     open_from(&core, &mut tiling, "s3", Some("s9"));
     assert_eq!(tiling.wm.floats("s3"), Some(false), "no such parent");
+}
+
+/// A click on a window that fills the screen, or that stays on top, raises
+/// it, but never over the dialog that it waits for: the program looked
+/// frozen, with its question out of sight.
+#[test]
+fn a_dialog_stays_over_the_window_that_opened_it() {
+    use crate::config::Own;
+    for fills in [
+        Own::ToggleMaximized,
+        Own::ToggleFullscreen,
+        Own::ToggleOnTop,
+    ] {
+        let core = FakeCore::start();
+        let mut tiling = on_kit_core(&core, "dialog-over");
+        open(&core, &mut tiling, "s1");
+        open(&core, &mut tiling, "s2");
+        tiling.wm.act(&fills);
+        open_from(&core, &mut tiling, "s3", Some("s2"));
+        open_from(&core, &mut tiling, "s4", Some("s3"));
+        assert_eq!(tiling.order, ["s1", "s2", "s3", "s4"], "{fills:?} opened");
+        tiling.wm.pointer_focus("s2", true, true, false);
+        tiling.relayout().unwrap();
+        assert_eq!(tiling.order, ["s1", "s2", "s3", "s4"], "{fills:?} clicked");
+        assert_eq!(tiling.wm.focused(), Some("s2"));
+    }
+}
+
+/// The desktop portal names the window that asks right after the first
+/// commit of its dialog, before the first picture: the dialog floats. A
+/// window that shows already stays a tile.
+#[test]
+fn a_dialog_that_gets_its_parent_before_it_shows_floats() {
+    for (size, floats) in [([0, 0], true), ([300, 200], false)] {
+        let core = FakeCore::start();
+        let mut tiling = on_kit_core(&core, &format!("late-{floats}"));
+        for id in ["s1", "s2"] {
+            open(&core, &mut tiling, id);
+        }
+        let mut told = |parent: Option<&str>| {
+            let event = json!({"event": "surface.changed", "surface": "s2",
+                "app_id": "portal", "title": null, "size": size, "parent": parent});
+            tiling
+                .handle(serde_json::from_value(event).unwrap())
+                .unwrap();
+            tiling.wm.floats("s2")
+        };
+        assert_eq!(told(None), Some(false));
+        assert_eq!(told(Some("s1")), Some(floats), "{size:?}");
+    }
+}
+
+/// A new tile lay with half its width over a maximized window, and the
+/// other tiles stayed behind that one. Its dialog leaves it as it is.
+#[test]
+fn a_new_tile_brings_a_maximized_window_back_into_the_tiles() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "tile-over-max");
+    let shows = |tiling: &mut Tiling, id: &str| {
+        let event = json!({"event": "surface.changed", "surface": id,
+            "app_id": "probe", "title": null, "size": [300, 200]});
+        tiling
+            .handle(serde_json::from_value(event).unwrap())
+            .unwrap();
+    };
+    let maximized = |tiling: &Tiling| {
+        let placed = tiling.wm.arrange().into_iter().find(|p| p.id == "s2");
+        placed.unwrap().states.maximized
+    };
+    for id in ["s1", "s2"] {
+        open(&core, &mut tiling, id);
+        shows(&mut tiling, id);
+    }
+    tiling.wm.act(&crate::config::Own::ToggleMaximized);
+    open_from(&core, &mut tiling, "s3", Some("s2"));
+    shows(&mut tiling, "s3");
+    assert!(maximized(&tiling), "under its dialog");
+    open(&core, &mut tiling, "s4");
+    assert!(maximized(&tiling), "it may become a dialog");
+    shows(&mut tiling, "s4");
+    let tiles = tiling.wm.arrange().into_iter().filter(|p| p.states.tiled);
+    assert_eq!(tiles.count(), 3);
+}
+
+/// The parent of a dialog may come together with its first picture. The
+/// dialog floats at its size, over a window that stays maximized.
+#[test]
+fn a_dialog_that_shows_as_it_gets_its_parent_keeps_its_size() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "late-with-size");
+    open(&core, &mut tiling, "s1");
+    tiling.wm.act(&crate::config::Own::ToggleMaximized);
+    open(&core, &mut tiling, "s2");
+    let event = json!({"event": "surface.changed", "surface": "s2",
+        "app_id": "portal", "title": null, "size": [300, 200], "parent": "s1"});
+    tiling
+        .handle(serde_json::from_value(event).unwrap())
+        .unwrap();
+    assert_eq!(tiling.wm.floats("s2"), Some(true));
+    assert_eq!(tiling.wm.committed("s2"), Some([300, 200]));
+    let placed = tiling.wm.arrange();
+    assert!(placed.iter().any(|p| p.id == "s1" && p.states.maximized));
+    assert_eq!(placed.last().map(|p| p.id.as_str()), Some("s2"));
 }
 
 /// The program list names the token of the program that it starts.
@@ -241,6 +364,39 @@ fn a_restart_restores_from_the_keys_of_today() {
 #[test]
 fn a_restart_restores_from_the_versioned_key() {
     restored(&today("kept.1.window", "kept.1.current", "kept.1.tags:A"));
+}
+
+/// Tiling ends while the frame of a window that it gave away fades, with
+/// its clip hidden. The window came back into that frame, out of sight.
+#[test]
+fn a_window_that_comes_back_after_a_crash_gets_a_new_frame() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "crash-given");
+    let node = |id: &str, kind: &str, visible: bool| json!({"id": id, "kind": kind, "visible": visible, "owner": NAME});
+    let model = core.model();
+    let made = Command::Create {
+        id: "tw-s1".into(),
+        kind: NodeKind::Group,
+        parent: NAME.into(),
+        props: PropsUpdate::default(),
+    };
+    let clip = Command::Create {
+        id: "tc-s1".into(),
+        kind: NodeKind::Group,
+        parent: "tw-s1".into(),
+        props: PropsUpdate {
+            visible: Some(false),
+            ..PropsUpdate::default()
+        },
+    };
+    tiling.call_apply(vec![made, clip]).unwrap();
+    tiling.restore(&[
+        node(NAME, "group", true),
+        node("tw-s1", "group", true),
+        node("tc-s1", "group", false),
+    ]);
+    open(&core, &mut tiling, "s1");
+    assert!(props(&model, "tc-s1").visible);
 }
 
 /// The core takes the space between two tiles as a node below both.

@@ -9,21 +9,20 @@ use super::with_hint_bar;
 /// sh-77a: the cube closes while its hint bar shows: the chips went with
 /// the mode nodes, so the bar that the next draw takes away is not held up
 /// by the words of chips that no longer exist, and no bar stays over a pane
-/// or a face (dm-1).
+/// or a face (dm-1). The user Marek (12-30, C2): it is an entry into the
+/// walk, whose keys the bar names for their time; it was gone until a click.
 #[test]
 fn the_hint_bar_of_a_cube_goes_when_the_cube_closes() {
     let (mut construct, core, _lines) = with_hint_bar("bar-closes");
     construct.draw_hints().unwrap();
-    assert!(
-        has(&core.model(), "construct-hint-keys"),
-        "the cube stood back shows its hint bar"
-    );
+    let hints = "construct-hints-construct-mode-step-in-keys-0";
+    assert!(has(&core.model(), hints), "the cube shows its hint bar");
+    construct.hints.until = None;
     construct.close_cube().unwrap();
     construct.draw_hints().unwrap();
-    assert!(
-        !has(&core.model(), "construct-hint-keys"),
-        "no hint bar stays after the cube closed"
-    );
+    assert!(!has(&core.model(), hints), "no hint of the cube stays");
+    let shown = construct.hints.shown.as_ref().map(|(set, ..)| *set);
+    assert_eq!(shown, Some(crate::hints::Set::Walk));
 }
 
 /// The film of 12-24, 181 s: the cube was ashes, and the bar still told

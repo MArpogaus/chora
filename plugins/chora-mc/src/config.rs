@@ -748,6 +748,7 @@ mod tests {
         let config = parse::<Config>(DEFAULT).unwrap();
         let keys = &config.common.bindings;
         assert_eq!(keys["Super+slash"], Action::System(System::Keys));
+        assert_eq!(keys["Super+question"], Action::System(System::Keys));
         assert_eq!(keys["Super+Shift+Escape"], Action::System(System::Lock));
         assert_eq!(keys["Super+Shift+e"], Action::System(System::Power));
         assert_eq!(keys["Super+Print"], Action::System(System::Screenshot));
@@ -778,6 +779,20 @@ mod tests {
             let golden = dir.join(format!("{name}.table"));
             look::matches_golden(&look::table_of(&config.common), &golden);
         }
+    }
+
+    /// The file that the docs show for the regions loads as it stands.
+    #[test]
+    fn the_example_of_the_docs_loads() {
+        let docs = include_str!("../../../docs/configuration.md");
+        let from = docs.find("# ~/.config/chora/chora-mc.yaml").unwrap();
+        let example = docs[from..].split("```").next().unwrap();
+        let dir = chora_kit::testing::TempDir::new("chora-mc-docs");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("mc.yaml");
+        std::fs::write(&path, example).unwrap();
+        let file = chora_kit::settings::File::<Config>::load(path, DEFAULT).unwrap();
+        file.value.check().unwrap();
     }
 
     #[test]

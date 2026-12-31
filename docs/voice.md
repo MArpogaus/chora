@@ -43,7 +43,7 @@ same channel.
 | `asr` | One websocket per utterance to Qwen3-ASR realtime, PCM in 1 s pieces |
 | `tts` | One websocket per sentence to Qwen3-TTS, one sentence ahead |
 | `llm` | `/chat/completions` with SSE and tools |
-| `tools` | MCP client of `choractl --name voice mcp`, the coder tools, `read`, the confirmation gate |
+| `tools` | MCP client of `choractl --name voice-mcp mcp`, the coder tools, `read`, the confirmation gate |
 | `coder` | One background coding task |
 | `chora` | A thread with the `chora-kit` runtime: methods, settings, PTT grab |
 | `hud` | A thread: times the events of the HUD for the `chora` thread; the indicator node on its own connection `NAME-hud` |
@@ -218,9 +218,12 @@ the LLM nor an instruction; so do the words and questions of the ACP agents.
 Mute: `voice.mute` has two separate switches. `mic: false`
 also switches the microphone of the machine on (`wpctl`), which the key
 `XF86AudioMicMute` may have switched off. A muted mic starts no turn
-by VAD, and no barge-in; PTT still records, because the key is an
+by VAD, and no barge-in, and a mute drops the sentence in progress. No sentence begins with sound from the muted time. PTT still records, because the key is an
 explicit request. A muted speaker plays no TTS and no earcons; the reply
 text still goes to `last_reply` and to the HUD.
+A restart of the agent turns no muted mic on. The file
+`chora-voice/NAME.mic-off` in the runtime directory keeps the mute until the
+mic is switched on or the login session ends.
 
 ## 4. Speech gate, echo, word matcher
 
@@ -346,7 +349,7 @@ Each question also goes out as the event `voice.confirm {prompt,
 detail, id}`; `id` is a text, such as `"3"`. A question about a
 security key also has `physical: true` and `keys: {yes, no}`. A question
 of a helper has its `name`, for the title "Question from NAME" of the
-card. `detail` is the full command or value, never cut, at most 400 lines or 64 KiB (the agent refuses a longer command without a question and tells the LLM to send a shorter one). A command with a character that hides or reorders text is refused in the same way: a C0 control but tab, line feed and carriage return, a C1 control, a bidi embedding, override or isolate (U+202A to U+202E, U+2066 to U+2069), a zero-width space, a word joiner or invisible operator (U+2060 to U+2064), or a byte order mark; emoji, joiners, non-breaking spaces and marks of direction are text and pass, since a screen would show another command than the one that runs. The agent emits `prompt`, `detail` and `name` without such characters, and chora-mc and the construct strip them again before they draw: the
+card. `detail` is the full command or value, never cut, at most 400 lines or 64 KiB (the agent refuses a longer command without a question and tells the LLM to send a shorter one). A command with a character that hides or reorders text is refused in the same way: a C0 control but tab, line feed and carriage return, a C1 control, a bidi embedding, override or isolate (U+202A to U+202E, U+2066 to U+2069), a zero-width space, a word joiner or invisible operator (U+2060 to U+2064), or a byte order mark; emoji, joiners, non-breaking spaces and marks of direction are text and pass, since a screen would show another command than the one that runs. The agent emits `prompt`, `detail` and `name` without such characters, and chora-assistant strips them again before it draws: the
 settings keys and values, the program and its arguments, or the method
 and its parameters. Every subscriber of `voice.*` gets it, so secrets
 are hidden as in the journal: the value of each `*_headers` key, of
@@ -412,7 +415,10 @@ the user agrees:
 
 - While such a question waits, the client `NAME` grabs the two keys of
   `confirm_keys` (default `{yes: Alt+y, no: Alt+n}`) with `input.grab`
-  on its own connection. It lets them go when the question ends.
+  on its own connection. It lets them go when the question ends. When
+  another client holds one of them, the agent logs a warning of security,
+  the event has `keys: {yes: "", no: ""}`, and the card says that only its
+  buttons answer.
 - Only these keys and the buttons of a HUD (`voice.confirm.answer`)
   answer it. A spoken yes, an always word and a yes of
   the method `voice.confirm` count as nothing. A spoken no, a new
@@ -425,7 +431,7 @@ the user agrees:
   way; the HUD keeps the question and `confirm.answer` is refused. The
   400 ms count from when the agent shows the question, not from when
   the plugin draws it.
-- No key press within `confirm_timeout_ms` is a no.
+- No key press within `agent_permission_s` (120 s) is a no.
 - The event `voice.confirm` has `physical: true` and `keys: {yes, no}`,
   so a HUD shows "Alt+y = yes, Alt+n = no". The agent's own HUD text
   shows that line too.
@@ -471,8 +477,7 @@ the user agrees:
 - An injected key or press could answer the question. The core marks an
   `input.key` event and a `pointer.pressed` event of `input.inject`
   with `injected: true`. The agent ignores an injected key of
-  `confirm_keys`, and the answer buttons of the assistant and the
-  construct ignore an injected press. Besides, the agent
+  `confirm_keys`, and the answer buttons of the assistant ignore an injected press. Besides, the agent
   refuses `inject_input` while such a question waits, and `inject_input`
   always asks by the default rules and never takes an always word.
 
@@ -517,7 +522,7 @@ at most a short summary of it.
 | LLM | Three cut answers in a row | A retry with a note after the first, the emergency brake after the second, `phrases.lost` after the third (section 3) |
 | MCP | Child exits | Restart with backoff; call in flight gets "connection lost, result unknown"; tools reload |
 | MCP | `tool_timeout_s` | Cancel the call; result "timeout, result unknown" |
-| Tool | A call fails the same way twice in a row in a turn: the same error, or the same tool with arguments of the same form (keys and types) | The error stays whole, plus "This failed twice the same way; stop and tell the user what failed."; a third such call does not run and gets that note as its error |
+| Tool | A call fails the same way twice in a row in a turn: the same error, or the same tool with the same arguments | The error stays whole, plus "This failed twice the same way; stop and tell the user what failed."; a third such call does not run and gets that note as its error |
 | chora | Connection closed | Runtime reconnects and grabs PTT again; after 30 s, exit 1 |
 | Any thread | Panic or end | Exit 1; the unit has `Restart=always` |
 
@@ -728,7 +733,7 @@ English phrases until the settings set them. The default word lists
 hold English and German words.
 
 `check()` rejects wrong ranges, empty commands and word lists, a word in
-two lists, a `ptt_key` that does not parse, a rule without a prompt, and
+two lists other than `filler_words`, a `ptt_key` that does not parse, a rule without a prompt, and
 both a key variable and a key file for one server.
 
 ## 10. Methods and events
@@ -779,7 +784,7 @@ call may fail at first; chora-assistant repeats it every 250 ms, up to 20
 times. The
 indicator node signals without a HUD: with `indicator`, a dot of 12
 pixels in a corner of the first output, under `screen:OUTPUT`, in the
-color of the state (input `pass`). `offset` is its distance from the
+color of the state (input `pass`), and in that of `sleeping` while a muted mic hears nothing. `offset` is its distance from the
 corner. The `hud` thread places it once per connection, and again
 when `indicator` changes.
 
@@ -792,12 +797,12 @@ turns the dot off for good. The claims do not survive a restart of
 the agent. So a plugin claims again on `client.connected` with the
 name `voice`, or when it gets its first `voice.*` event.
 
-The events (D65): `voice.state {state, task, said}` on each change
+The events (D65): `voice.state {state, task, said, muted}` on each change
 (`state` mapped to the states of mc: `asleep`, `listening`, `thinking`,
 `working`, `question`, `speaking`; `task` the request, `said` the last
-reply), `voice.listen {listen}` when the mode changes and once at the start (not a field of `voice.state`, whose data go to `agent.set` of chora-mc, which refuses unknown fields), and `voice.say {state: speaking, text, duration_ms}` for each
+reply, `muted` the switches `{mic, speaker}` of the method `mute`), `voice.listen {listen}` when the mode changes and once at the start, and `voice.say {state: speaking, text, duration_ms}` for each
 sentence when its sound starts, with the length of its PCM (a late
-sentence gets the rest of its length). The data are the parameters of
+sentence gets the rest of its length). The data of a helper are those of
 `mc agent.set` and `mc hud.say`, and chora-mc subscribes to `voice.*`.
 A coding task is a sub-agent: `voice.state {name: coder, state, task,
 said}` with `state` `working`, then `done` or `blocked` (failed or
@@ -832,11 +837,10 @@ or heard: an utterance, words over a reply or queued into its next
 round, an ASR echo that drops, a reply sentence, each round of the LLM,
 a coding task and its result log only their length (`turn=2 chars=31`).
 A tool call logs its name and time, never its arguments or its result.
-One summary per turn:
+One summary per reply:
 
 ```
-turn=17 speech=2.1s asr=380ms llm_first=650ms tts_first=310ms
-first_sound=1.43s tools=2/3.4s barge_ins=0 outcome=answered
+reply=6 llm_first=650ms tts_first=310ms first_sound=1430ms tools=2/3400ms rounds=2 outcome=answered
 ```
 
 `first_sound` (end of speech to first sound) is the main metric. The gate
@@ -851,7 +855,8 @@ per turn is not built; `tests/live-gate.sh` reads the log.
 With `record_dir`, each run writes a directory `DIR/YYYYMMDD-HHMMSS/`
 (mode 0700, its files 0600: a recording has the voice of the user):
 
-- `mic.wav`: all mic frames, 24 kHz, without gaps.
+- `mic.wav`: all mic frames, 24 kHz, without gaps; silence while the mic
+  is muted, also for the push-to-talk key.
 - `played.wav`: all played sound (earcons and replies), one piece after
   the other.
 - `events.jsonl`: one line per gate event and per played piece, with
@@ -1016,8 +1021,9 @@ stdin and stdout of the agent, one message per line. Module `agents.rs`.
   `phrases.details`. The history of the LLM gets the spoken text.
 - Questions: a permission request is spoken as `agent_asks` ("Atlas
   möchte notes.txt ändern. Erlauben?": the file name of a path title
-  and a verb for the kind). It waits from when it is spoken, so it
-  also waits while the agent sleeps; the state is `confirming`. Yes and no words, `voice.confirm`, or "NAME, ja"
+  and a verb for the kind). It waits from when it is spoken. While
+  the agent sleeps, the question shows without a word and waits without an
+  end; its time runs from when the agent wakes. The state is `confirming`. Yes and no words, `voice.confirm`, or "NAME, ja"
   answer it, with the exception below; two unclear answers or
   `agent_permission_s` without one are a no. A request of the kind
   `read`, `search` or `think` that offers `allow_once` is a normal
@@ -1105,8 +1111,8 @@ in the voice of the agent and the address by name.
   and the `XDG_ACTIVATION_TOKEN` of its environment. It draws nothing.
 - `chora-chat --door` prints the word of a helper door and opens
   nothing: `No helper` when the voice agent names no helper or does not
-  answer, else the name and the state word of the first helper that is
-  not idle, such as `coder · working`. A panel shows it.
+  answer, else the name and the state word of the helper that works, or
+  that reported last, such as `coder · working`. A panel shows it.
 - `chora-chat --input NAME` is the text field of the chat view with the
   helper NAME, a layer surface that the host starts, one at a time. It
   draws with `chora-draw` into `wl_shm`, in the font size of the body
@@ -1187,8 +1193,8 @@ The host draws the view in the `chat:` look of the folder that shows, at
 the edge that `anchor` and `width` name, and puts the field at its
 bottom.
 
-- A click on the "Chat ..." row, which every look has but tiling, whose bar
-  word of the helper is the door and whose figure opens the chat, shows the numbered
+- A click on the "Chat ..." row of the neutral folder, or on the door or the
+  figure of a look, opens the chat of the only helper, else the numbered
   list: a helper by its name, a project without one as "New helper for
   PROJECT" (`agent_list`). A click on an entry, or its number or name and
   Enter in the field, opens the chat; a project starts its helper first.

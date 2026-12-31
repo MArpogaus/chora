@@ -4,12 +4,13 @@
 //!
 //! Hidden are the layer shell, the session lock, the input method, both
 //! foreign toplevel protocols, output management, both screencopy
-//! protocols with their sources, and the security context manager itself,
-//! so that a sandboxed client cannot nest a context of its own.
+//! protocols with their sources, the importer of `xdg-foreign`, both data
+//! control protocols, and the security context manager itself, so that a
+//! sandboxed client cannot nest a context of its own.
 
-use std::{os::unix::net::UnixStream, sync::Arc};
+use std::{cell::Cell, os::unix::net::UnixStream, rc::Rc, sync::Arc};
 
-use crate::state::{ClientState, State};
+use crate::{client::ClientState, state::State};
 use chora_scene::ipc::Capability;
 
 use smithay::{
@@ -20,7 +21,9 @@ use smithay::{
 };
 use smithay::{
     reexports::{
-        calloop::LoopHandle,
+        calloop::{
+            self, EventSource, LoopHandle, Poll, PostAction, Readiness, Token, TokenFactory,
+        },
         wayland_protocols::{
             ext::idle_notify::v1::server::ext_idle_notifier_v1::ExtIdleNotifierV1,
             wp::idle_inhibit::zv1::server::zwp_idle_inhibit_manager_v1::ZwpIdleInhibitManagerV1,
@@ -193,28 +196,76 @@ pub fn may_inject(client: &Client) -> bool {
 }
 
 /// Whether a client sees the protocols that no grant covers: output
-/// management, the session lock, both foreign toplevel protocols and the
-/// security context manager. A client of a client socket never sees them.
+/// management, the session lock, both foreign toplevel protocols, the
+/// importer of `xdg-foreign`, both data control protocols and the security
+/// context manager. A client of a client socket never sees them.
 pub fn unrestricted(client: &Client) -> bool {
     allowed(client, None)
 }
 
 impl SecurityContextHandler for State {
     fn context_created(&mut self, source: SecurityContextListenerSource, context: SecurityContext) {
-        let inserted = self
-            .loop_handle
-            .insert_source(source, move |stream, (), state| {
-                connect(state, stream, &context);
+        let own = Rc::new(Cell::new(None));
+        let token = own.clone();
+        let inserted =
+            (self.loop_handle).insert_source(Sandbox(source), move |accepted, (), state| {
+                match accepted {
+                    Ok(stream) => connect(state, stream, &context),
+                    Err(err) => {
+                        tracing::warn!("a sandbox: accepting fails, pausing for a second: {err}");
+                        state.pause_listener(own.get());
+                    }
+                }
             });
-        if let Err(err) = inserted {
-            tracing::warn!(?err, "no socket for a sandbox");
+        match inserted {
+            Ok(inserted) => token.set(Some(inserted)),
+            Err(err) => tracing::warn!(?err, "no socket for a sandbox"),
         }
+    }
+}
+
+/// The listener of a sandbox. It hands an error of accepting to the
+/// callback: an error of the source itself would end the event loop, and
+/// with it the session.
+struct Sandbox(SecurityContextListenerSource);
+
+impl EventSource for Sandbox {
+    type Event = std::io::Result<UnixStream>;
+    type Metadata = ();
+    type Ret = ();
+    type Error = std::io::Error;
+
+    fn process_events<F: FnMut(Self::Event, &mut ())>(
+        &mut self,
+        readiness: Readiness,
+        token: Token,
+        mut callback: F,
+    ) -> std::io::Result<PostAction> {
+        self.0
+            .process_events(readiness, token, |stream, none| callback(Ok(stream), none))
+            .or_else(|err| {
+                callback(Err(err), &mut ());
+                Ok(PostAction::Continue)
+            })
+    }
+
+    fn register(&mut self, poll: &mut Poll, tokens: &mut TokenFactory) -> calloop::Result<()> {
+        self.0.register(poll, tokens)
+    }
+
+    fn reregister(&mut self, poll: &mut Poll, tokens: &mut TokenFactory) -> calloop::Result<()> {
+        self.0.reregister(poll, tokens)
+    }
+
+    fn unregister(&mut self, poll: &mut Poll) -> calloop::Result<()> {
+        self.0.unregister(poll)
     }
 }
 
 /// Inserts a client that connected through the socket of a sandbox.
 fn connect(state: &mut State, stream: UnixStream, context: &SecurityContext) {
     let data = ClientState {
+        ended: state.ended.clone(),
         security_context: Some(context.clone()),
         ..ClientState::default()
     };

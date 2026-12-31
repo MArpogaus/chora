@@ -65,6 +65,11 @@ pub struct Virtual {
 }
 
 impl Virtual {
+    /// Drops the frame of the output, for a new renderer.
+    pub fn renew(&mut self) {
+        self.target.texture = None;
+    }
+
     /// The last frame of the output and its version, for a shader node
     /// of a client: only the owner reads it.
     pub fn frame(&self, reader: Option<&str>) -> Option<(GlesTexture, u64)> {
@@ -612,6 +617,7 @@ impl OutputTexture {
             age = 0;
         }
         let elements = render::output_elements(parts, gles, &self.output, view);
+        let elements = render::apart(&elements, view.scale, render::tracked_size(&self.output));
         let texture = self.texture.as_mut().ok_or("no texture")?;
         let mut framebuffer = gles.bind(texture).map_err(|e| e.to_string())?;
         let result = self

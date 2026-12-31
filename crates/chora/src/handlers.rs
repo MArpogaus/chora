@@ -4,11 +4,9 @@
 use std::{any::Any, sync::atomic::Ordering};
 
 use crate::{
-    backend::import::CommitImports,
-    output::output_area,
-    state::{ClientState, State},
+    backend::import::CommitImports, client::ClientState, output::output_area, state::State,
 };
-use chora_scene::{Event, SurfaceRequest};
+use chora_scene::{Event, SurfaceInfo, SurfaceRequest, Transform};
 
 use smithay::{
     backend::renderer::utils::on_commit_buffer_handler,
@@ -26,8 +24,10 @@ use smithay::{
     output::Output,
     reexports::{
         wayland_protocols::xdg::decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode as DecorationMode,
+        wayland_protocols::xdg::shell::server::xdg_toplevel,
         wayland_server::{
             Client, Resource,
+            backend::DisconnectReason,
             protocol::{
                 wl_buffer::WlBuffer, wl_data_source::WlDataSource, wl_output::WlOutput,
                 wl_seat::WlSeat, wl_surface::WlSurface,
@@ -53,12 +53,46 @@ use smithay::{
             },
         },
         shell::xdg::{
-            PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState,
-            decoration::XdgDecorationHandler,
+            PopupSurface, PositionerState, ToplevelState, ToplevelSurface, XdgShellHandler,
+            XdgShellState, decoration::XdgDecorationHandler,
         },
         shm::{ShmHandler, ShmState},
     },
 };
+
+/// The most surfaces of a client.
+const MAX_SURFACES: u32 = 8192;
+/// How many changes of a surface in one reading of the clients, and how much
+/// time of it, make a client one that never pauses. A program that draws as
+/// fast as it can waits for its buffers after a few frames, and the core
+/// releases them only after the reading.
+const FLOOD: u32 = 1000;
+const FLOOD_TIME: std::time::Duration = std::time::Duration::from_secs(2);
+
+impl State {
+    /// Disconnects the client of a surface when it alone keeps the core from
+    /// all other work: the clients are read until none has a request left,
+    /// so one that sends without a pause would hold the input, the screen
+    /// and the plugins, until the watchdog ends the session.
+    pub fn end_flood(&mut self, surface: &WlSurface) {
+        let Some(client) = surface.client() else {
+            return;
+        };
+        let count = self.reading.1.entry(client.id()).or_default();
+        *count += 1;
+        let requests = *count;
+        if requests < FLOOD || self.reading.0.elapsed() < FLOOD_TIME {
+            return;
+        }
+        tracing::error!(
+            requests,
+            app_id = ?self.surface_id(surface).and_then(|id| self.surface_info(&id).app_id),
+            "a client sends without a pause and holds the event loop; it is disconnected"
+        );
+        let handle = self.display_handle.backend_handle();
+        handle.kill_client(client.id(), DisconnectReason::ConnectionClosed);
+    }
+}
 
 impl CompositorHandler for State {
     fn compositor_state(&mut self) -> &mut CompositorState {
@@ -76,7 +110,33 @@ impl CompositorHandler for State {
             .compositor_state
     }
 
+    fn new_subsurface(&mut self, surface: &WlSurface, parent: &WlSurface) {
+        self.check_subsurface(surface, parent);
+    }
+
+    /// A client with more surfaces than any honest program ends here: each
+    /// surface that goes looks through all of them.
+    fn new_surface(&mut self, surface: &WlSurface) {
+        let Some(client) = surface.client() else {
+            return;
+        };
+        let count = |data: &ClientState| data.surfaces.fetch_add(1, Ordering::Relaxed);
+        if client.get_data::<ClientState>().map(count) == Some(MAX_SURFACES) {
+            tracing::error!("a client has more than {MAX_SURFACES} surfaces; it is disconnected");
+            let handle = self.display_handle.backend_handle();
+            handle.kill_client(client.id(), DisconnectReason::ConnectionClosed);
+        }
+    }
+
+    fn destroyed(&mut self, surface: &WlSurface) {
+        let client = surface.client();
+        if let Some(data) = client.as_ref().and_then(Client::get_data::<ClientState>) {
+            data.surfaces.fetch_sub(1, Ordering::Relaxed);
+        }
+    }
+
     fn commit(&mut self, surface: &WlSurface) {
+        self.end_flood(surface);
         let imports = (!is_sync_subsurface(surface)).then(|| CommitImports::of(surface));
         if let (Some(imports), Some(backend)) = (&imports, &mut self.backend) {
             imports.before(backend);
@@ -196,7 +256,7 @@ impl State {
             let info = self.surface_info(&id);
             let (pid, activation) = self.created_origin(toplevel.wl_surface());
             let asked = activation.as_ref().is_some_and(|a| a.asked);
-            let parent = toplevel.parent().and_then(|p| self.surface_id(&p));
+            let parent = self.parent_of(&toplevel);
             self.emit(&Event::SurfaceCreated {
                 surface: id.clone(),
                 app_id: info.app_id,
@@ -243,7 +303,7 @@ impl State {
             let host = (spot.as_ref().and_then(|s| s.via.as_deref()))
                 .and_then(|pane| self.scene.node(pane)?.owner.clone());
             let focused = self.focused_surface().map(String::from);
-            let parent = toplevel.parent().and_then(|p| self.surface_id(&p));
+            let parent = self.parent_of(&toplevel);
             let first = self.first_manager();
             let ipc = &self.ipc;
             let own = |n: &str| !ipc.has_socket(n) || info.client.as_deref() == Some(n);
@@ -273,16 +333,27 @@ impl State {
             .node(id)
             .and_then(|n| n.surface.as_ref())
             .is_some_and(|old| old.size != info.size);
-        self.scene.set_surface_info(id, info.clone());
+        self.scene.set_surface_info(id, info);
         if resized {
-            self.emit(&Event::SurfaceChanged {
-                surface: id.into(),
-                app_id: info.app_id,
-                title: info.title,
-                size: info.size,
-                decoration: info.decoration,
-            });
+            self.note_change(id.to_owned());
         }
+    }
+
+    /// Sends the `surface.changed` of a toplevel.
+    fn tell_changed(&mut self, surface: String, info: SurfaceInfo, toplevel: &ToplevelSurface) {
+        self.emit(&Event::SurfaceChanged {
+            surface,
+            app_id: info.app_id,
+            title: info.title,
+            size: info.size,
+            decoration: info.decoration,
+            parent: self.parent_of(toplevel),
+        });
+    }
+
+    /// The surface node of the xdg parent of a toplevel.
+    fn parent_of(&self, toplevel: &ToplevelSurface) -> Option<String> {
+        self.surface_id(&toplevel.parent()?)
     }
 }
 
@@ -470,6 +541,10 @@ impl XdgShellHandler for State {
         }
     }
 
+    fn parent_changed(&mut self, surface: ToplevelSurface) {
+        self.surface_changed(&surface);
+    }
+
     fn unfullscreen_request(&mut self, surface: ToplevelSurface) {
         self.request(&surface, SurfaceRequest::Unfullscreen);
         Self::answer(&surface);
@@ -490,6 +565,9 @@ impl XdgShellHandler for State {
     }
 
     fn new_popup(&mut self, surface: PopupSurface, _positioner: PositionerState) {
+        if !self.takes_popup(&surface) {
+            return;
+        }
         self.unconstrain_popup(&surface);
         if let Err(err) = self.popups.track_popup(PopupKind::Xdg(surface)) {
             tracing::warn!(?err, "a popup without a parent");
@@ -539,8 +617,9 @@ impl XdgShellHandler for State {
             }
             keyboard.set_focus(self, grab.current_grab(), serial);
             keyboard.set_grab(self, PopupKeyboardGrab::new(&grab), serial);
-            let grab = crate::input::PlaneGrab::popup(PopupPointerGrab::new(&grab));
-            pointer.set_grab(self, grab, serial, Focus::Keep);
+            let plane = crate::input::PlaneGrab::popup(PopupPointerGrab::new(&grab));
+            pointer.set_grab(self, plane, serial, Focus::Keep);
+            self.popup_grab = Some(grab);
         }
     }
 }
@@ -549,7 +628,7 @@ impl State {
     /// Whether a serial is the one of the last press or of the last key or
     /// button event that the client of a surface got. A client of a client
     /// socket needs its last press, as for a token.
-    fn pressed(&self, surface: &WlSurface, serial: Serial) -> bool {
+    pub(crate) fn pressed(&self, surface: &WlSurface, serial: Serial) -> bool {
         let client = self.display_handle.get_client(surface.id()).ok();
         let serial = u32::from(serial);
         client
@@ -570,23 +649,42 @@ impl State {
     /// window before its `surface.created`, which says all of it: a plugin
     /// that has the window by then took such an old change for a new one,
     /// and drew it without its frame for a moment.
-    fn surface_changed(&mut self, surface: &ToplevelSurface) {
+    pub(crate) fn surface_changed(&mut self, surface: &ToplevelSurface) {
         let Some(id) = self.surface_id(surface.wl_surface()) else {
             return;
         };
+        self.end_flood(surface.wl_surface());
         let info = self.surface_info(&id);
-        self.scene.set_surface_info(&id, info.clone());
-        self.relist_toplevel(&id);
-        if !self.announced(&id) {
-            return;
+        self.scene.set_surface_info(&id, info);
+        self.note_change(id);
+    }
+
+    /// Notes a window for [`Self::tell_changed_surfaces`].
+    fn note_change(&mut self, id: String) {
+        let announced = self.announced(&id);
+        *self.changed_surfaces.entry(id).or_default() |= announced;
+    }
+
+    /// Tells the task bars and the plugins of the windows that changed in
+    /// this turn of the event loop, each once with its newest state: a
+    /// program that changes its title without a pause must not fill the
+    /// output of every plugin.
+    pub fn tell_changed_surfaces(&mut self) {
+        for (id, announced) in std::mem::take(&mut self.changed_surfaces) {
+            let window = self
+                .windows
+                .get(&id)
+                .filter(|_| self.scene.node(&id).is_some());
+            let Some(toplevel) = window.and_then(Window::toplevel).cloned() else {
+                continue;
+            };
+            self.relist_toplevel(&id);
+            if !announced {
+                continue;
+            }
+            let info = self.surface_info(&id);
+            self.tell_changed(id, info, &toplevel);
         }
-        self.emit(&Event::SurfaceChanged {
-            surface: id,
-            app_id: info.app_id,
-            title: info.title,
-            size: info.size,
-            decoration: info.decoration,
-        });
     }
 
     /// Keeps a popup inside the output that shows its toplevel or its
@@ -606,19 +704,13 @@ impl State {
     }
 
     /// The area for the popups of a toplevel or a layer surface, relative to
-    /// that surface: the area of the output that shows it.
+    /// that surface.
     pub(crate) fn popup_area(&self, root: &WlSurface) -> Option<Rectangle<i32, Logical>> {
         let id = self.surface_id(root);
         let window = id.as_ref().and_then(|id| self.windows.get(id));
-        if let Some((window, id)) = window.zip(id.as_deref())
-            && crate::render::under_plane(self, id)
-        {
-            return Some(window.geometry());
-        }
-        if let Some(origin) = id.and_then(|id| crate::render::window_origin(self, &id)) {
-            let mut area = self.scene_area_at(origin.to_f64());
-            area.loc -= origin;
-            return Some(area);
+        let placed = id.and_then(|id| crate::render::window_place(self, &id));
+        if let Some((window, placed)) = window.zip(placed) {
+            return self.popup_area_of(window, placed);
         }
         let output = self.output_of_layer(root)?;
         let map = layer_map_for_output(&output);
@@ -628,6 +720,37 @@ impl State {
             Point::default() - geo.loc,
             output_area(&output).size,
         ))
+    }
+
+    /// The area for the popups of a window at a place: the work area of the
+    /// output that shows it, all of the output for a fullscreen window, and
+    /// under a plane the geometry of the window.
+    fn popup_area_of(
+        &self,
+        window: &Window,
+        (transform, overlay): (Transform, Option<Output>),
+    ) -> Option<Rectangle<i32, Logical>> {
+        if !transform.is_plain() {
+            return Some(window.geometry());
+        }
+        let at: Point<f64, Logical> = transform.translation_2d().into();
+        let output = (overlay.clone()).or_else(|| self.output_at(at))?;
+        let fullscreen = window.toplevel().is_some_and(|t| {
+            let full = |s: &ToplevelState| s.states.contains(xdg_toplevel::State::Fullscreen);
+            t.with_committed_state(|state| state.is_some_and(full))
+        });
+        let part = if fullscreen {
+            Rectangle::from_size(output_area(&output).size)
+        } else {
+            self.free_zone(&output)
+        };
+        let mut area = if overlay.is_some() {
+            part
+        } else {
+            self.part_in_scene(&output, part)
+        };
+        area.loc -= at.to_i32_round();
+        Some(area)
     }
 }
 

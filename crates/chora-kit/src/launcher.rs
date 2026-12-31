@@ -6,8 +6,9 @@
 //! found, so the launcher never closes without a word.
 
 use std::{
+    collections::HashSet,
     io::Write as _,
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
     time::Duration,
 };
@@ -35,6 +36,8 @@ pub struct App {
     icon: String,
     /// The words that find it besides its name, in lower case.
     words: Vec<String>,
+    /// Whether it is the settings page of another program of the list.
+    page: bool,
 }
 
 /// The programs of the entries that are shown and installed, sorted by
@@ -46,7 +49,7 @@ pub fn apps(
     terminal: &str,
     on_path: impl Fn(&str) -> bool,
 ) -> Vec<App> {
-    let mut apps: Vec<(App, String)> = entries
+    let mut apps: Vec<(App, String, String)> = entries
         .into_iter()
         .filter(|e| !e.hidden && !is_a_part(&e.exec) && e.installed(&on_path))
         .map(|e| {
@@ -55,23 +58,42 @@ pub fn apps(
             let mut words: Vec<String> = e.keywords.iter().map(|k| k.to_lowercase()).collect();
             words.extend([e.generic.to_lowercase(), program.to_lowercase()]);
             words.retain(|w| !w.is_empty());
+            let family = first_word(if e.plain_name.is_empty() {
+                &e.name
+            } else {
+                &e.plain_name
+            });
             let app = App {
+                page: e.categories.iter().any(|c| c == "Settings"),
+                command: e.command(terminal),
                 name: e.name,
-                command: desktop_entry::command(e.exec, e.terminal, terminal),
                 icon: e.icon,
                 words,
             };
-            (app, e.generic)
+            (app, e.generic, family)
         })
         .collect();
-    apps.sort_by_cached_key(|(app, _)| app.name.to_lowercase());
-    apps.dedup_by(|(b, _), (a, _)| a.name == b.name);
+    apps.sort_by_cached_key(|(app, ..)| app.name.to_lowercase());
+    apps.dedup_by(|(b, ..), (a, ..)| a.name == b.name);
+    let programs: HashSet<String> = (apps.iter().filter(|(app, ..)| !app.page))
+        .map(|(.., family)| family.clone())
+        .collect();
+    for (app, _, family) in &mut apps {
+        app.page &= programs.contains(family);
+    }
     (apps.into_iter())
-        .map(|(app, generic)| App {
+        .map(|(app, generic, _)| App {
             name: with_kind(app.name, &generic),
             ..app
         })
         .collect()
+}
+
+/// The first word of a name without a language, which a program shares with
+/// its settings page: `Thunar File Manager` and `Thunar Preferences`.
+fn first_word(name: &str) -> String {
+    let word = name.split_whitespace().next().unwrap_or_default();
+    word.to_lowercase()
 }
 
 /// The name of a program with what it is, `Foot (Terminal)`, so that a
@@ -118,6 +140,10 @@ impl App {
 /// helper word of the bar.
 pub const HELPER_PROGRAM: &str = "chora-chat";
 
+/// The client name of the program list: it is connected from the list on
+/// until the window of the chosen program shows, or nothing comes.
+pub const CLIENT: &str = "launcher";
+
 /// The programs of the rows that the flavor of tiling adds to its Apps
 /// list: its theme rows, its settings row and its rows that move a window.
 const FLAVOR_ROWS: [&str; 3] = ["look", "settings", "give"];
@@ -160,6 +186,7 @@ pub fn no_window_row(language: Language) -> App {
         command: String::new(),
         icon: String::new(),
         words: Vec::new(),
+        page: false,
     }
 }
 
@@ -260,8 +287,8 @@ fn run_of<'a>(app: &App) -> Answer<'a> {
 }
 
 /// What the line that the list printed calls for: the row of a program
-/// runs it; other text finds the programs with a word that holds it, one
-/// of which runs at once; text whose first word is an installed program
+/// runs it; other text finds the programs with a word that holds it, those
+/// with the text in the name first, and one alone runs at once; text whose first word is an installed program
 /// runs as a command; any other text found nothing. The row of an earlier
 /// `notice` closes the list.
 #[must_use]
@@ -279,17 +306,50 @@ pub fn answer<'a>(
         return run_of(app);
     }
     let low = text.to_lowercase();
-    let found: Vec<&App> = apps
+    let named = |a: &App| a.name.to_lowercase().contains(&low);
+    let mut found: Vec<&App> = apps
         .iter()
-        .filter(|a| {
-            a.name.to_lowercase().contains(&low) || a.words.iter().any(|w| w.contains(&low))
-        })
+        .filter(|a| named(a) || a.words.iter().any(|w| w.contains(&low)))
         .collect();
+    found.sort_by_key(|a| (!named(a), a.page));
     match found.as_slice() {
         [] if desktop_entry::installed(text, on_path) => Answer::Run(text.to_owned()),
         [] => Answer::Nothing(text.to_owned()),
         [app] => run_of(app),
         _ => Answer::Narrow(found),
+    }
+}
+
+/// A file that makes fuzzel show the settings page of a program after the
+/// program, whose name can be the longer one. fuzzel sorts what matches by
+/// the number of starts in its cache before anything else, so every other row
+/// counts one start. It goes with the list, so no choice counts.
+struct Order(PathBuf);
+
+impl Order {
+    /// The file for these rows; none when no row is a page, or when it
+    /// cannot be written: the list then shows in the order of fuzzel.
+    fn of(dir: &Path, notice: Option<&String>, rows: &[&App]) -> Option<Self> {
+        if !rows.iter().any(|app| app.page) {
+            return None;
+        }
+        let first = rows.iter().filter(|app| !app.page).map(|app| &app.name);
+        let mut text = String::new();
+        for name in notice.into_iter().chain(first) {
+            text.push_str(name);
+            text.push_str("|1\n");
+        }
+        let path = dir.join(format!("chora-launcher-order-{}", std::process::id()));
+        (crate::write_file(&path, text.as_bytes()))
+            .inspect_err(|err| eprintln!("launcher: {}: {err}", path.display()))
+            .ok()?;
+        Some(Self(path))
+    }
+}
+
+impl Drop for Order {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
     }
 }
 
@@ -406,13 +466,19 @@ pub fn choose_reporting(
     let all: Vec<&App> = apps.iter().collect();
     let mut rows = all.clone();
     let mut notice: Option<String> = None;
+    let runtime = chora_scene::paths::runtime_home();
     for _ in 0..ROUNDS {
         let shown: Vec<String> = notice
             .iter()
             .cloned()
             .chain(rows.iter().map(|a| a.row()))
             .collect();
-        let line = match ask_or_plain(fuzzel, &shown) {
+        let order = runtime
+            .as_deref()
+            .and_then(|dir| Order::of(dir, notice.as_ref(), &rows));
+        let cache = order.iter().map(|o| format!("--cache={}", o.0.display()));
+        let command: Vec<String> = fuzzel.iter().cloned().chain(cache).collect();
+        let line = match ask_or_plain(&command, &shown) {
             Asked::Line(line) => line,
             Asked::Closed => return None,
             Asked::Failed(why) => {
@@ -544,7 +610,7 @@ pub fn run_ordered(
             apps.push(no_window_row(tiling.language));
         }
     }
-    let mut conn = Conn::visit("launcher")
+    let mut conn = Conn::visit(CLIENT)
         .inspect_err(|err| eprintln!("launcher: cannot connect: {err}"))
         .ok();
     let chosen = choose_reporting(fuzzel, &apps, &mut |why| tell(conn.as_mut(), why));
@@ -617,12 +683,9 @@ mod tests {
             [PathBuf::from("/flavor"), shared, "/usr/share".into()]
         );
         let names: Vec<String> = (desktop_entry::applications_in(&dirs[1..2]).into_iter())
-            .map(|entry| entry.name)
+            .map(|entry| entry.exec)
             .collect();
-        assert!(
-            names.contains(&"Chat with a helper".to_owned()),
-            "{names:?}"
-        );
+        assert!(names.contains(&HELPER_PROGRAM.to_owned()), "{names:?}");
     }
 
     #[test]
@@ -833,6 +896,44 @@ mod tests {
         };
         let names: Vec<&str> = found.iter().map(|a| a.name.as_str()).collect();
         assert_eq!(names, ["Dark theme", "Light theme"]);
+    }
+
+    /// `thunar` and Return started the preferences: fuzzel puts the shorter
+    /// name first.
+    #[test]
+    fn a_program_comes_before_its_settings_page() {
+        let page = |name: &str| Entry {
+            categories: vec!["Settings".into()],
+            keywords: vec!["disk".into()],
+            ..entry(name, "foot --page")
+        };
+        let list = apps(
+            [
+                page("Thunar Preferences"),
+                Entry {
+                    plain_name: "Thunar File Manager".into(),
+                    ..entry("Dateimanager Thunar", "foot")
+                },
+                page("Display"),
+            ],
+            "foot",
+            on_path,
+        );
+        let dir = crate::testing::TempDir::new("launcher-order");
+        let rows: Vec<&App> = list.iter().collect();
+        let order = Order::of(dir.path(), None, &rows).unwrap();
+        let text = std::fs::read_to_string(&order.0).unwrap();
+        assert_eq!(text, "Dateimanager Thunar|1\nDisplay|1\n");
+        assert!(Order::of(dir.path(), None, &rows[..1]).is_none(), "no page");
+        let found = |text| match answer(&list, text, None, on_path) {
+            Answer::Narrow(found) => found.iter().map(|a| a.name.clone()).collect(),
+            other => vec![format!("{other:?}")],
+        };
+        assert_eq!(
+            found("thunar"),
+            ["Dateimanager Thunar", "Thunar Preferences"]
+        );
+        assert_eq!(found("dis"), ["Display", "Thunar Preferences"]);
     }
 
     #[test]

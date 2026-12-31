@@ -224,6 +224,8 @@ pub struct Queue {
     waiting: VecDeque<Note>,
     accepted: VecDeque<u32>,
     closed: VecDeque<u32>,
+    /// The ids of the critical notifications whose turn is not over.
+    owed: Vec<u32>,
 }
 
 /// How many ids of accepted and closed notifications the queue keeps for
@@ -255,6 +257,7 @@ impl Queue {
             waiting: VecDeque::new(),
             accepted: VecDeque::new(),
             closed: VecDeque::new(),
+            owed: Vec::new(),
         }
     }
 
@@ -299,9 +302,11 @@ impl Queue {
 
     /// Whether a new notification shows before the one on screen: the
     /// answer of a plugin to what the person just did always, any other
-    /// with an end only before one without, which comes back after it.
+    /// with an end and a critical one only before one that stays, which
+    /// comes back after it.
     fn goes_first(&self, note: &Note) -> bool {
-        matches!(note.life, Life::Own(_)) || (self.due().is_none() && self.ends(note))
+        let ends = self.ends(note);
+        matches!(note.life, Life::Own(_)) || (self.due().is_none() && (ends || note.urgent))
     }
 
     fn ends(&self, note: &Note) -> bool {
@@ -313,6 +318,10 @@ impl Queue {
     pub fn push(&mut self, note: Note, now: Instant) {
         remember(&mut self.accepted, note.id);
         self.closed.retain(|i| *i != note.id);
+        self.owed.retain(|i| *i != note.id);
+        if note.urgent {
+            self.owed.push(note.id);
+        }
         if self.current().is_some_and(|n| n.id == note.id) || self.shown.is_none() {
             self.show(note, now);
         } else if self.goes_first(&note) {
@@ -332,20 +341,29 @@ impl Queue {
         }
     }
 
+    /// Shows a notification. One that stays until something closes it has a
+    /// turn of the shortest time when it is critical and had none, or while
+    /// others that end by themselves wait.
     fn show(&mut self, note: Note, now: Instant) {
-        let until = self.times.timeout(note.life).map(|t| now + t);
-        self.shown = Some((note, until));
+        let held = self.waiting.iter().any(|waits| self.ends(waits));
+        let turn = (held || self.owed.contains(&note.id)).then_some(Life::Standard);
+        let time = (self.times.timeout(note.life)).or_else(|| self.times.timeout(turn?));
+        self.shown = Some((note, time.map(|t| now + t)));
     }
 
-    /// The notification that shows next: the first that ends by itself,
-    /// before those that stay until something closes them.
+    /// The notification that shows next: a critical one that had no
+    /// turn yet, then the first that ends by itself, before those that stay until
+    /// something closes them.
     fn next(&mut self) -> Option<Note> {
-        let timed = self.waiting.iter().position(|note| self.ends(note));
-        self.waiting.remove(timed.unwrap_or(0))
+        let first = |wanted: &dyn Fn(&Note) -> bool| self.waiting.iter().position(wanted);
+        let owed = first(&|note| self.owed.contains(&note.id));
+        let timed = || first(&|note| self.ends(note));
+        self.waiting.remove(owed.or_else(timed).unwrap_or(0))
     }
 
     /// Closes a notification; the next one shows.
     pub fn close(&mut self, id: u32, reason: Reason, now: Instant) -> Vec<Signal> {
+        self.owed.retain(|i| *i != id);
         if self.current().is_some_and(|n| n.id == id) {
             self.shown = None;
             if let Some(next) = self.next() {
@@ -360,12 +378,23 @@ impl Queue {
         vec![Signal::Closed(id, reason)]
     }
 
-    /// Closes the notification whose time ran out.
+    /// Closes the notification whose time ran out; one that stays only
+    /// ends its turn.
     pub fn expire(&mut self, now: Instant) -> Vec<Signal> {
-        match (self.current().map(|n| n.id), self.due()) {
-            (Some(id), Some(due)) if due <= now => self.close(id, Reason::Expired, now),
-            _ => Vec::new(),
+        let over = self.due().is_some_and(|due| due <= now);
+        let Some((id, ends)) = (self.current().filter(|_| over)).map(|n| (n.id, self.ends(n)))
+        else {
+            return Vec::new();
+        };
+        if ends {
+            return self.close(id, Reason::Expired, now);
         }
+        self.owed.retain(|i| *i != id);
+        self.waiting.extend(self.shown.take().map(|(note, _)| note));
+        if let Some(next) = self.next() {
+            self.show(next, now);
+        }
+        Vec::new()
     }
 
     /// A click on the card invokes its default action and closes it.
@@ -1120,6 +1149,79 @@ mod tests {
         queue.expire(now + Duration::from_secs(10));
         assert_eq!(queue.current().map(|n| n.id), Some(1), "it comes back");
         assert_eq!(queue.waiting_ids(), [2]);
+    }
+
+    /// The warning of an empty battery waited behind ten messages. It has
+    /// the next turn, and those that wait and end by themselves wait for no
+    /// click on it: it comes back after them and stays.
+    #[test]
+    fn a_critical_notice_has_the_next_turn_and_stays() {
+        let now = Instant::now();
+        let critical = |id| Note {
+            urgent: true,
+            ..note(id, 0)
+        };
+        let mut queue = queue();
+        for id in [1, 2, 3] {
+            queue.push(note(id, 10_000), now);
+        }
+        queue.push(critical(4), now);
+        let mut shown = Vec::new();
+        for turn in 1..=6 {
+            shown.extend(queue.current().map(|n| n.id));
+            queue.expire(now + Duration::from_secs(10 * turn));
+        }
+        assert_eq!(shown, [1, 4, 2, 3, 4, 4]);
+        assert_eq!(queue.closed_ids(), [1, 2, 3]);
+        queue.push(critical(5), now);
+        assert_eq!(queue.current().map(|n| n.id), Some(5), "a new warning");
+    }
+
+    /// The turn of a critical notice is whole: neither a message right
+    /// after it nor the level of the volume sends it behind those that
+    /// wait. A notice that becomes critical while it waits has the turn, and
+    /// one that no longer is has none.
+    #[test]
+    fn nothing_cuts_the_turn_of_a_critical_notice() {
+        let now = Instant::now();
+        let critical = |id| Note {
+            urgent: true,
+            ..note(id, 0)
+        };
+        let ids = |queue: &mut Queue, seconds: &[u64]| {
+            let mut shown = vec![queue.current().unwrap().id];
+            for second in seconds {
+                queue.expire(now + Duration::from_secs(*second));
+                shown.push(queue.current().unwrap().id);
+            }
+            shown
+        };
+        let mut first = queue();
+        first.push(critical(9), now);
+        first.push(note(1, 10_000), now);
+        first.push(note(2, 10_000), now);
+        assert_eq!(ids(&mut first, &[10, 20, 30, 60]), [9, 1, 2, 9, 9]);
+        let mut level = queue();
+        level.push(critical(9), now);
+        level.push(note(1, 10_000), now);
+        let own = Note {
+            life: Life::Own(1000),
+            ..note(8, 0)
+        };
+        level.push(own, now);
+        assert_eq!(ids(&mut level, &[1, 11, 21]), [8, 9, 1, 9]);
+        let mut changed = queue();
+        for id in [1, 2, 3] {
+            changed.push(note(id, 10_000), now);
+        }
+        changed.push(critical(3), now);
+        assert_eq!(ids(&mut changed, &[10, 20, 30]), [1, 3, 2, 3]);
+        let mut calm = queue();
+        calm.push(note(1, 10_000), now);
+        calm.push(note(2, 10_000), now);
+        calm.push(critical(3), now);
+        calm.push(note(3, 10_000), now);
+        assert_eq!(ids(&mut calm, &[10, 20]), [1, 2, 3]);
     }
 
     /// The level of the volume shows at the key, not ten seconds later,

@@ -23,13 +23,16 @@ use serde_json::Value;
 use smithay::{
     backend::{
         allocator::dmabuf::Dmabuf,
-        egl::{EGLContext, EGLDevice, EGLDisplay},
+        egl::{EGLDevice, EGLDisplay, context::ContextPriority},
         renderer::{ImportDma, gles::GlesRenderer},
     },
     output::{Mode, Output, PhysicalProperties, Scale, Subpixel},
     reexports::{
-        calloop::timer::{TimeoutAction, Timer},
-        wayland_server::backend::GlobalId,
+        calloop::{
+            LoopHandle,
+            timer::{TimeoutAction, Timer},
+        },
+        wayland_server::{DisplayHandle, backend::GlobalId},
     },
 };
 
@@ -51,8 +54,21 @@ pub struct Headless {
 
 /// A virtual output: its global and the texture that its frames go to.
 struct Virtual {
-    global: GlobalId,
+    /// None while the output is off.
+    global: Option<GlobalId>,
     texture: OutputTexture,
+    /// For the global of an output that turns off or on.
+    display: DisplayHandle,
+    loop_handle: LoopHandle<'static, State>,
+}
+
+impl Virtual {
+    /// Hides the output from the clients.
+    fn retire(&mut self) {
+        if let Some(global) = self.global.take() {
+            super::tty::retire_global(&self.display, &self.loop_handle, global);
+        }
+    }
 }
 
 /// A virtual output of the command line or of `output.add`.
@@ -106,7 +122,7 @@ fn parse_spec(text: &str) -> Result<Spec, String> {
 /// after it. With one display that never closes, no thread finds it gone.
 /// A poisoned lock of this function (`DISPLAY`, not the one of smithay) is
 /// recovered, and logged as a warning.
-fn shared_display(device: EGLDevice) -> Result<EGLDisplay, String> {
+fn shared_display() -> Result<EGLDisplay, String> {
     static DISPLAY: Mutex<Option<EGLDisplay>> = Mutex::new(None);
     let mut shared = DISPLAY.lock().unwrap_or_else(|poisoned| {
         tracing::warn!("the lock of the shared EGL display was poisoned");
@@ -115,6 +131,10 @@ fn shared_display(device: EGLDevice) -> Result<EGLDisplay, String> {
     if let Some(display) = shared.as_ref() {
         return Ok(display.clone());
     }
+    let device = EGLDevice::enumerate()
+        .map_err(|e| format!("no EGL devices: {e}"))?
+        .find(EGLDevice::is_software)
+        .ok_or("no software EGL device; the headless backend needs the Mesa drivers")?;
     // SAFETY: the display stays open for the rest of the process.
     #[expect(
         unsafe_code,
@@ -128,21 +148,9 @@ impl Headless {
     /// A renderer on the software device of Mesa, so that the pixels do
     /// not depend on a GPU.
     pub fn new() -> Result<Self, String> {
-        let device = EGLDevice::enumerate()
-            .map_err(|e| format!("no EGL devices: {e}"))?
-            .find(EGLDevice::is_software)
-            .ok_or("no software EGL device; the headless backend needs the Mesa drivers")?;
-        let display = shared_display(device)?;
-        // SAFETY: the display and its context live as long as the renderer,
-        // and only the thread of the event loop uses them.
-        #[expect(
-            unsafe_code,
-            reason = "smithay's EGLContext::new and GlesRenderer::new are unsafe; the context is made on the display above"
-        )]
-        let renderer = unsafe {
-            let context = EGLContext::new(&display).map_err(|e| e.to_string())?;
-            GlesRenderer::new(context).map_err(|e| e.to_string())?
-        };
+        let display = shared_display()?;
+        let renderer =
+            crate::gl::renderer(&display, ContextPriority::Medium).map_err(|e| e.to_string())?;
         Ok(Self {
             renderer,
             outputs: Vec::new(),
@@ -150,9 +158,34 @@ impl Headless {
         })
     }
 
+    /// Another renderer in the place of this one, whose context is gone, as
+    /// after a reset of a GPU.
+    #[cfg(test)]
+    pub fn renew(&mut self) {
+        let fresh = Self::new().expect("a software renderer");
+        self.renderer = fresh.renderer;
+        for output in &mut self.outputs {
+            output.texture = OutputTexture::new(output.texture.output().clone());
+        }
+    }
+
     /// The renderer.
     pub fn gles(&mut self) -> &mut GlesRenderer {
         &mut self.renderer
+    }
+
+    /// Turns an output off or on: its global goes, and a new one comes, as
+    /// on a screen.
+    pub fn turn_output(&mut self, output: &Output, on: bool) {
+        let mut virtuals = self.outputs.iter_mut();
+        let Some(entry) = virtuals.find(|v| v.texture.output() == output) else {
+            return;
+        };
+        if !on {
+            entry.retire();
+        } else if entry.global.is_none() {
+            entry.global = Some(output.create_global::<State>(&entry.display));
+        }
     }
 
     /// Whether the renderer can use a buffer of a client.
@@ -201,8 +234,10 @@ fn add(state: &mut State, spec: &Spec) -> Result<Output, String> {
     output.change_current_state(Some(mode), None, Some(Scale::Fractional(spec.scale)), None);
     output.set_preferred(mode);
     headless.outputs.push(Virtual {
-        global,
+        global: Some(global),
         texture: OutputTexture::new(output.clone()),
+        display: state.display_handle.clone(),
+        loop_handle: state.loop_handle.clone(),
     });
     state.add_output(output.clone());
     if let Some(position) = spec.position {
@@ -275,8 +310,8 @@ impl State {
         if headless.outputs.len() == 1 {
             return Err(RpcError::rejected("the last output stays"));
         }
-        let gone = headless.outputs.remove(index);
-        super::tty::retire_global(&self.display_handle, &self.loop_handle, gone.global);
+        let mut gone = headless.outputs.remove(index);
+        gone.retire();
         self.remove_output(gone.texture.output());
         self.forget_output(&name);
         self.outputs_configured();
@@ -360,6 +395,8 @@ pub(crate) fn screen_row(
 
 #[cfg(test)]
 mod guard;
+#[cfg(test)]
+mod off_and_on;
 
 #[cfg(test)]
 mod tests {
@@ -495,11 +532,10 @@ mod tests {
     /// whose last user just went. The display stays for the process.
     #[test]
     fn the_display_outlives_the_renderers_that_use_it() {
-        let mut renderer = Headless::new().expect("a software renderer");
-        let display = std::sync::Arc::downgrade(
-            &renderer.gles().egl_context().display().get_display_handle(),
-        );
-        drop(renderer);
+        let renderer = Headless::new().expect("a software renderer");
+        let shared = super::shared_display().expect("the display of the renderer");
+        let display = std::sync::Arc::downgrade(&shared.get_display_handle());
+        drop((renderer, shared));
         assert!(
             display.upgrade().is_some(),
             "the last renderer closed the display"

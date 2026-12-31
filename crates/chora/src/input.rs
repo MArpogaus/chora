@@ -9,9 +9,10 @@
 use std::{sync::atomic::Ordering, time::Duration};
 
 use crate::{
+    client::ClientState,
     output::{Spot, output_area, scene_rect},
     render,
-    state::{ButtonGrab, ClientState, Hand, HeldGrab, NodeGrab, Repeat, State, Suppressed},
+    state::{ButtonGrab, Hand, HeldGrab, NodeGrab, Repeat, State, Suppressed},
 };
 use chora_scene::{
     Binding, Event as SceneEvent, GivenGrab, MOVE, NodeKind, ScrollSource, ipc::PressState,
@@ -41,13 +42,14 @@ use smithay::{
     wayland::pointer_constraints::{PointerConstraint, with_pointer_constraint},
 };
 
+mod gestures;
 mod grabs;
 mod place;
 mod plane;
 
-use place::grab_action;
 #[cfg(test)]
 pub(crate) use place::holds_other_claim;
+use place::{chord, grab_action};
 pub use plane::PlaneGrab;
 pub(crate) use plane::anchor;
 use plane::{local_for, position_for, start_plane_grab};
@@ -81,7 +83,7 @@ pub fn process<I: InputBackend>(state: &mut State, event: InputEvent<I>) {
         InputEvent::PointerMotionAbsolute { event } => motion::<I>(state, &event),
         InputEvent::PointerButton { event } => button::<I>(state, &event),
         InputEvent::PointerAxis { event } => axis::<I>(state, &event),
-        _ => {}
+        event => gestures::gesture(state, event),
     }
 }
 
@@ -147,21 +149,7 @@ pub fn key(state: &mut State, code: Keycode, key_state: KeyState, time: InputTim
     if key_state == KeyState::Pressed {
         state.track_press(serial, injected);
     }
-    let action = keyboard.input_from_source(
-        source(injected),
-        state,
-        code,
-        key_state,
-        serial,
-        time,
-        |state, mods, handle| {
-            if key_state == KeyState::Released {
-                released_key(state, code, mods, &handle, injected)
-            } else {
-                pressed_key(state, code, mods, &handle, injected)
-            }
-        },
-    );
+    let action = route_key(state, code, key_state, (serial, time), injected);
     match action {
         Some(KeyAction::Quit) => state.quit("the quit binding"),
         Some(KeyAction::Reset) => state.reset(),
@@ -194,6 +182,41 @@ pub fn key(state: &mut State, code: Keycode, key_state: KeyState, time: InputTim
     if key_state == KeyState::Released {
         release_grabs(state, &keyboard.modifier_state());
     }
+}
+
+/// Sends a key to the focused surface, or answers what else to do with it.
+///
+/// The surface hears of a modifier also when the key goes elsewhere: it
+/// may get the focus while the modifier is down, and it must not take the
+/// letters after the release for shortcuts.
+fn route_key(
+    state: &mut State,
+    code: Keycode,
+    key_state: KeyState,
+    (serial, time): (Serial, InputTime),
+    injected: bool,
+) -> Option<KeyAction> {
+    let keyboard = state.keyboard();
+    let modifiers = keyboard.modifier_state();
+    let action = keyboard.input_from_source(
+        source(injected),
+        state,
+        code,
+        key_state,
+        serial,
+        time,
+        |state, mods, handle| {
+            if key_state == KeyState::Released {
+                released_key(state, code, mods, &handle, injected)
+            } else {
+                pressed_key(state, code, mods, &handle, injected)
+            }
+        },
+    );
+    if action.is_some() && keyboard.modifier_state() != modifiers {
+        keyboard.advertise_modifier_state(state);
+    }
+    action
 }
 
 /// A key that a client grabbed: a press of the user, in the test mode an
@@ -494,8 +517,12 @@ fn press_action(
     (syms, modified): &(Vec<Keysym>, Vec<Keysym>),
     injected: bool,
 ) -> Option<KeyAction> {
+    let grab = || {
+        let (mods, syms) = chord(state, mods, (syms, modified));
+        grab_action(state, &mods, &syms, injected)
+    };
     if injected {
-        return grab_action(state, mods, syms, true);
+        return grab();
     }
     let first = Keysym::XF86_Switch_VT_1.raw();
     if let Some(vt) = modified
@@ -515,7 +542,7 @@ fn press_action(
             return Some(KeyAction::RevokeAll);
         }
     }
-    grab_action(state, mods, syms, false)
+    grab()
 }
 
 /// Relative motion, as from a mouse on real hardware. The pointer stays on
@@ -664,7 +691,7 @@ pub fn move_pointer(state: &mut State, layout: Point<f64, Logical>, time: InputT
         return;
     };
     state.drop_stray_grab();
-    if state.node_grab.is_none() && state.button_grab.is_none() {
+    if state.node_grab.is_none() && state.button_grab.is_none() && state.menu_root().is_none() {
         hover(state, &spot, moved);
     }
     if let Some(grab) = state.button_grab.as_ref().filter(|_| moved) {
@@ -715,9 +742,9 @@ fn button<I: InputBackend>(state: &mut State, event: &I::PointerButtonEvent) {
 }
 
 /// Ends the drag and drop of a client without a drop: injected input never
-/// moves or drops one.
+/// moves or drops one, except in the test mode of `injected_press_is_real`.
 pub fn cancel_client_drag(state: &mut State) {
-    if state.client_drag {
+    if state.client_drag && !state.injected_press_is_real {
         let pointer = state.pointer();
         pointer.unset_grab(state, SERIAL_COUNTER.next_serial(), InputTime::now());
         state.client_drag = false;
@@ -1507,6 +1534,115 @@ pub(crate) mod tests {
         assert_eq!(wayland.key_serials().len(), 2);
     }
 
+    /// Alt+Tab from the room of the construct: Alt goes down on a node and
+    /// up over the window that the chord brought the keyboard to. A window
+    /// that hears of the press only takes each later letter for Alt and
+    /// the letter.
+    #[test]
+    fn a_modifier_that_went_down_on_a_node_goes_up_in_the_window_that_got_the_keyboard() {
+        let (mut core, mut wayland, _window, _wm, mut xp) = window_and_menu();
+        apply(&mut xp, &mut core, &focus_node(Some("menu")));
+        press(&mut core, ALT, true);
+        apply(&mut xp, &mut core, &focus_node(None));
+        wayland.roundtrip(&mut core);
+        assert_eq!(wayland.modifiers().last(), Some(&8), "Alt is down");
+        press(&mut core, ALT, false);
+        wayland.roundtrip(&mut core);
+        assert_eq!(wayland.modifiers().last(), Some(&0), "Alt is up");
+        let told = wayland.modifiers().len();
+        tap(&mut core, A);
+        wayland.roundtrip(&mut core);
+        assert_eq!(wayland.modifiers().len(), told, "a letter changes none");
+    }
+
+    /// Ctrl+Alt+Escape resets the core while the keys are down. Whoever had
+    /// the keyboard before, a window, a node or a launcher: the window that
+    /// gets it hears that they go up, and the next letter is a letter.
+    #[test]
+    fn the_keys_of_the_reset_stick_in_no_window() {
+        for before in ["window", "node", "launcher"] {
+            let (mut core, mut wayland, _window, mut wm, mut xp) = window_and_menu();
+            let second = wayland.toplevel(&mut core, "second");
+            let attach = json!([{"attach": {"surface": "s2", "parent": "root"}},
+                {"focus": {"surface": "s2"}}]);
+            apply(&mut wm, &mut core, &attach);
+            match before {
+                "node" => apply(&mut xp, &mut core, &focus_node(Some("menu"))),
+                "launcher" => drop(wayland.launcher(&mut core)),
+                _ => wayland.commit(&mut core, &second),
+            }
+            for key in [CTRL, ALT, ESCAPE] {
+                press(&mut core, key, true);
+            }
+            assert_eq!(core.state.focused_surface(), Some("s1"), "{before}: reset");
+            for key in [ESCAPE, ALT, CTRL] {
+                press(&mut core, key, false);
+            }
+            wayland.roundtrip(&mut core);
+            assert_eq!(wayland.modifiers().last(), Some(&0), "{before}");
+            let keys = wayland.key_serials().len();
+            tap(&mut core, A);
+            wayland.roundtrip(&mut core);
+            assert_eq!(wayland.key_serials().len(), keys + 2, "{before}: a letter");
+        }
+    }
+
+    /// A look dies in the middle of a drag with Super: the window hears
+    /// that Super goes up, and the next click is a click.
+    #[test]
+    fn a_look_that_dies_in_a_super_drag_leaves_no_key_and_no_button_down() {
+        for tap_too in [false, true] {
+            let (mut core, mut wayland, window, _wm, mut xp) = window_and_menu();
+            wayland.attach(&mut core, &window, (400, 300));
+            xp.ok(
+                &mut core,
+                "input.grab",
+                json!({"binding": "Super+BTN_LEFT"}),
+            );
+            if tap_too {
+                xp.ok(&mut core, "input.grab", json!({"binding": "Super+Super_L"}));
+            }
+            move_to(&mut core, 200.0, 200.0);
+            press(&mut core, SUPER, true);
+            click(&mut core, true);
+            move_to(&mut core, 210.0, 200.0);
+            assert!(core.state.button_grab.is_some(), "the drag runs");
+            drop(xp);
+            core.dispatch();
+            assert!(core.state.button_grab.is_none(), "the look is gone");
+            click(&mut core, false);
+            press(&mut core, SUPER, false);
+            wayland.roundtrip(&mut core);
+            assert_eq!(wayland.modifiers().last(), Some(&0), "tap {tap_too}");
+            wayland.take_pointer_events();
+            click(&mut core, true);
+            click(&mut core, false);
+            wayland.roundtrip(&mut core);
+            let buttons: Vec<bool> = (wayland.take_pointer_events().iter())
+                .filter_map(|event| match event {
+                    crate::testing::wayland::PointerEvent::Button { pressed, .. } => Some(*pressed),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(buttons, [true, false], "tap {tap_too}");
+        }
+    }
+
+    /// The lone tap of Super belongs to a look, and the window still knows
+    /// whether Super is down: a program that starts with Super held gets
+    /// no Super+letter after the release.
+    #[test]
+    fn a_window_hears_of_a_modifier_whose_tap_is_grabbed() {
+        let (mut core, mut wayland, _window, _wm, mut xp) = window_and_menu();
+        xp.ok(&mut core, "input.grab", json!({"binding": "Super+Super_L"}));
+        for (down, mask) in [(true, 64), (false, 0)] {
+            press(&mut core, SUPER, down);
+            wayland.roundtrip(&mut core);
+            assert_eq!(wayland.modifiers().last(), Some(&mask), "Super {down}");
+        }
+        assert!(wayland.key_serials().is_empty(), "the key is of the grab");
+    }
+
     /// A key with Super that nobody grabbed reaches the window, as any
     /// key does: a nested compositor, a virtual machine or a game may
     /// want it. The window managers grab only the keys they document.
@@ -1518,6 +1654,95 @@ pub(crate) mod tests {
         press(&mut core, SUPER, false);
         wayland.roundtrip(&mut core);
         assert_eq!(wayland.key_serials().len(), 4, "Super and Super+a");
+    }
+
+    /// The slash of a German keyboard is Shift and the key of 7. The chord
+    /// `Super+slash` goes to its binding there, over a swallow of
+    /// `Super+Shift+7`, but not over a binding of it.
+    #[test]
+    fn a_symbol_that_needs_shift_on_the_layout_finds_its_binding() {
+        const SEVEN: u32 = 8;
+        let (mut core, _wayland, _window, mut wm, mut xp) = window_and_menu();
+        let german = smithay::input::keyboard::XkbConfig {
+            layout: "de",
+            ..Default::default()
+        };
+        let keyboard = core.state.keyboard();
+        (keyboard.set_xkb_config(&mut core.state, german)).expect("the German layout");
+        let mut heard = |core: &mut Core| {
+            for key in [SUPER, SHIFT, SEVEN] {
+                press(core, key, true);
+            }
+            for key in [SEVEN, SHIFT, SUPER] {
+                press(core, key, false);
+            }
+            key_stream(&mut xp, core)
+        };
+        let swallow = json!({"binding": "Super+Shift+7", "swallow": true});
+        wm.ok(&mut core, "input.grab", swallow);
+        assert!(heard(&mut core).is_empty(), "nobody binds the slash");
+        let mut help = core.named("help");
+        help.ok(&mut core, "events.subscribe", json!({"events": []}));
+        help.ok(&mut core, "input.grab", json!({"binding": "Super+slash"}));
+        heard(&mut core);
+        let slash = ["Super+slash pressed", "Super+slash released"];
+        assert_eq!(key_stream(&mut help, &mut core), slash);
+        wm.ok(&mut core, "input.grab", json!({"binding": "Super+Shift+7"}));
+        heard(&mut core);
+        assert!(key_stream(&mut help, &mut core).is_empty(), "the exact one");
+    }
+
+    /// `Super+question` opens the key list: Shift and the slash on a US
+    /// keyboard, Shift and the key right of 0 on a German one, over the
+    /// swallow of a look that holds the chord with Shift.
+    #[test]
+    fn the_question_mark_is_one_binding_on_the_us_and_the_german_layout() {
+        for (layout, code, name) in [("us", 53, "slash"), ("de", 12, "minus")] {
+            let (mut core, _wayland, _window, mut wm, mut xp) = window_and_menu();
+            let config = smithay::input::keyboard::XkbConfig {
+                layout,
+                ..Default::default()
+            };
+            let keyboard = core.state.keyboard();
+            (keyboard.set_xkb_config(&mut core.state, config)).expect("a layout");
+            let swallow = json!({"binding": format!("Super+Shift+{name}"), "swallow": true});
+            wm.ok(&mut core, "input.grab", swallow);
+            xp.ok(
+                &mut core,
+                "input.grab",
+                json!({"binding": "Super+question"}),
+            );
+            for key in [SUPER, SHIFT, code] {
+                press(&mut core, key, true);
+            }
+            for key in [code, SHIFT, SUPER] {
+                press(&mut core, key, false);
+            }
+            assert_eq!(
+                key_stream(&mut xp, &mut core),
+                ["Super+question pressed", "Super+question released"],
+                "{layout}"
+            );
+        }
+    }
+
+    /// Shift with a letter, with the space bar or with Tab types no other
+    /// symbol: such a chord never goes to the binding without Shift.
+    #[test]
+    fn shift_stays_a_part_of_a_chord_that_types_no_symbol() {
+        const TAB: u32 = 15;
+        const SPACE: u32 = 57;
+        let (mut core, _wayland, _window, _wm, mut xp) = window_and_menu();
+        for key in ["a", "space", "Tab"] {
+            let binding = json!({"binding": format!("Super+{key}")});
+            xp.ok(&mut core, "input.grab", binding);
+        }
+        press(&mut core, SUPER, true);
+        press(&mut core, SHIFT, true);
+        for key in [A, SPACE, TAB] {
+            tap(&mut core, key);
+        }
+        assert_eq!(key_stream(&mut xp, &mut core), Vec::<String>::new());
     }
 
     /// A forked child of another test may hold the socket for a while,
@@ -1549,6 +1774,11 @@ pub(crate) mod tests {
             json!({"name": "panel", "keep_nodes": true}),
         );
         menu(&mut kept, &mut core);
+        kept.ok(
+            &mut core,
+            "events.subscribe",
+            json!({"events": ["node.key"]}),
+        );
         apply(&mut kept, &mut core, &focus_node(Some("menu")));
         assert!(!surface_has_keyboard(&core));
         drop(kept);
@@ -1562,17 +1792,50 @@ pub(crate) mod tests {
         assert!(surface_has_keyboard(&core), "after the focus of a surface");
     }
 
+    /// The keys of a locked session are none of a page, a card or a walk
+    /// that had the keyboard before. With the unlock it types again, as a
+    /// window does, and hears both.
     #[test]
-    fn the_lock_ends_the_focus_of_a_node() {
+    fn the_lock_takes_the_keys_of_a_node_and_the_unlock_gives_them_back() {
         let (mut core, mut wayland, _window, _wm, mut xp) = window_and_menu();
         apply(&mut xp, &mut core, &focus_node(Some("menu")));
+        xp.take_events();
         let _lock = wayland.lock(&mut core);
         assert!(core.state.lock.is_some());
-        assert_eq!(core.state.scene.focused_node(), None);
-        xp.take_events();
+        assert_eq!(core.state.key_node(), None);
         tap(&mut core, A);
-        let keys = events(&mut xp, &mut core);
-        assert!(keys.iter().all(|e| e["event"] != "node.key"), "{keys:?}");
+        let locked = events(&mut xp, &mut core);
+        assert!(
+            locked.iter().all(|e| e["event"] != "node.key"),
+            "{locked:?}"
+        );
+        assert!(locked.iter().any(|e| e["event"] == "focus.node"));
+        smithay::wayland::session_lock::SessionLockHandler::unlock(&mut core.state);
+        assert!(!surface_has_keyboard(&core), "the menu has the keyboard");
+        tap(&mut core, A);
+        let back = events(&mut xp, &mut core);
+        let told = json!({"event": "focus.node", "node": "menu", "owner": "xp"});
+        assert!(back.contains(&told), "{back:?}");
+        assert!(back.iter().any(|e| e["event"] == "node.key"), "{back:?}");
+    }
+
+    /// The newer word wins: a node that its client let go behind the lock,
+    /// or whose client went, does not come back with the unlock.
+    #[test]
+    fn a_node_that_let_go_behind_the_lock_gets_no_keys_after_the_unlock() {
+        for leaves in [false, true] {
+            let (mut core, mut wayland, _window, _wm, mut xp) = window_and_menu();
+            apply(&mut xp, &mut core, &focus_node(Some("menu")));
+            let _lock = wayland.lock(&mut core);
+            if leaves {
+                drop(xp);
+                core.dispatch();
+            } else {
+                apply(&mut xp, &mut core, &focus_node(None));
+            }
+            smithay::wayland::session_lock::SessionLockHandler::unlock(&mut core.state);
+            assert!(surface_has_keyboard(&core), "leaves: {leaves}");
+        }
     }
 
     fn move_to(core: &mut Core, x: f64, y: f64) {
@@ -2733,6 +2996,11 @@ pub(crate) mod tests {
         let mut face = core.named("face");
         face.ok(
             &mut core,
+            "events.subscribe",
+            json!({"events": ["node.key"]}),
+        );
+        face.ok(
+            &mut core,
             "output.add",
             json!({"spec": "32x32", "virtual": true}),
         );
@@ -3189,6 +3457,11 @@ pub(crate) mod tests {
             apply(&mut face, &mut core, &node("desk", "face", 1));
             apply(&mut face, &mut core, &focus_node(Some("desk")));
             if chat_over == "ground" {
+                space.ok(
+                    &mut core,
+                    "events.subscribe",
+                    json!({"events": ["node.key"]}),
+                );
                 let ground = json!([{"create": {"id": "ground", "kind": "group", "parent": "space"}},
                     {"focus_node": {"node": "ground"}}]);
                 apply(&mut space, &mut core, &ground);

@@ -1,0 +1,185 @@
+//! Outputs that come and go: where the windows of an output that went stay
+//! until it is back.
+
+use std::collections::BTreeMap;
+
+use super::{Home, KeptTag, Output, Params, Rect, TAGS_KEY, Tag, Window, Wm, nonzero};
+
+use serde::{Deserialize, Serialize};
+
+/// A window whose output went.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub(super) struct Away {
+    /// Where it was, and its place there after a drag.
+    home: Home,
+    at: Option<[i32; 2]>,
+    /// Where it was put meanwhile: one that the person moved from there
+    /// stays where they put it.
+    to: Home,
+}
+
+impl Away {
+    /// Leaves only the tags that the configuration has.
+    pub(super) fn mask(&mut self, mask: u16) {
+        for place in [&mut self.home, &mut self.to] {
+            place.tags = nonzero(place.tags & mask);
+        }
+    }
+}
+
+impl Window {
+    fn place(&self) -> Home {
+        Home {
+            output: self.output.clone(),
+            tags: self.tags,
+        }
+    }
+
+    /// Goes to another output until its own is back.
+    fn lodge(&mut self, to: Home) {
+        let left = self.place();
+        let away = self.away.take().filter(|away| away.to == left);
+        let (home, at) = away.map_or((left, self.at), |away| (away.home, away.at));
+        (self.output, self.tags, self.at) = (to.output.clone(), to.tags, None);
+        self.away = Some(Away { home, at, to });
+    }
+
+    /// Goes back to the output `name` if it was there before. One that the
+    /// person moved since belongs where it is from now on.
+    fn go_back(&mut self, name: &str) {
+        let place = self.place();
+        let away = self.away.take_if(|away| away.home.output == name);
+        if let Some(away) = away.filter(|away| away.to == place) {
+            (self.output, self.tags, self.at) = (away.home.output, away.home.tags, away.at);
+        }
+    }
+}
+
+impl Output {
+    /// Takes the shown tags and the tags from the meta of the group; false
+    /// when it has none that parse.
+    pub(super) fn recall(&mut self, group: &BTreeMap<String, String>) -> bool {
+        let kept = group
+            .get(&format!("{TAGS_KEY}{}", self.name))
+            .and_then(|t| serde_json::from_str::<(u16, u16, Vec<KeptTag>)>(t).ok());
+        let Some((selected, previous, tags)) = kept else {
+            return false;
+        };
+        (self.selected, self.previous) = (selected, previous);
+        let tags = tags.into_iter();
+        self.tags = tags
+            .map(|(layout, master_width, masters, columns)| Tag {
+                layout,
+                params: Params {
+                    master_width,
+                    masters,
+                    columns,
+                },
+            })
+            .collect();
+        true
+    }
+}
+
+impl Wm {
+    /// Adds an output, or changes its areas. One that was there before
+    /// comes back with its tags, its layouts and its windows. The windows
+    /// that have no output go to a new one; the only output takes over the
+    /// tags of the one that went last.
+    pub fn set_output(&mut self, name: &str, area: Rect, full: Rect) {
+        if let Some(output) = self.outputs.iter_mut().find(|o| o.name == name) {
+            (output.area, output.full) = (area, full);
+            return;
+        }
+        let was = self.gone.iter().position(|o| o.name == name);
+        let was = was.map(|at| self.gone.remove(at));
+        let last = self.gone.last().filter(|_| self.outputs.is_empty());
+        let (selected, previous, tags) = was.as_ref().or(last).map_or_else(
+            || (1, 1, vec![self.new_tag(); self.config.tags]),
+            |o| (o.selected, o.previous, o.tags.clone()),
+        );
+        self.outputs.push(Output {
+            name: name.into(),
+            area,
+            full,
+            panel: None,
+            selected,
+            previous,
+            tags,
+        });
+        self.lodge_in(self.outputs.len() - 1);
+        self.bring_back(name);
+    }
+
+    /// Puts the windows of an output that is there again back on it. The
+    /// keyboard goes along with its window, if that one shows there.
+    pub(super) fn bring_back(&mut self, name: &str) {
+        let focused = self.focused().map(String::from);
+        for window in &mut self.windows {
+            window.go_back(name);
+        }
+        let focused = focused.and_then(|id| self.window(&id).filter(|w| self.shows(w)));
+        let output = focused.map(|w| &w.output);
+        if let Some(index) = (self.outputs.iter()).position(|o| Some(&o.name) == output) {
+            self.current = index;
+        }
+    }
+
+    /// Reads the outputs that went from the meta of the group, which keeps
+    /// their tags.
+    pub(super) fn recall_gone(&mut self, group: &BTreeMap<String, String>) {
+        let names = group.keys().filter_map(|key| key.strip_prefix(TAGS_KEY));
+        for name in names.filter(|name| !self.outputs.iter().any(|o| o.name == **name)) {
+            let mut output = Output {
+                name: name.into(),
+                area: [0; 4],
+                full: [0; 4],
+                panel: None,
+                selected: 1,
+                previous: 1,
+                tags: Vec::new(),
+            };
+            if output.recall(group) {
+                self.gone.push(output);
+            }
+        }
+    }
+
+    /// Removes an output; its windows go to the first other output until
+    /// it is back, or wait for the next new output.
+    pub fn remove_output(&mut self, name: &str) {
+        let Some(at) = self.outputs.iter().position(|o| o.name == name) else {
+            return;
+        };
+        let current = self.outputs.get(self.current).map(|o| o.name.clone());
+        self.gone.push(self.outputs.remove(at));
+        self.current = self
+            .outputs
+            .iter()
+            .position(|o| Some(&o.name) == current.as_ref())
+            .unwrap_or(0);
+        self.lodge_in(0);
+    }
+
+    /// Puts the windows that have no output on this one. A window keeps
+    /// its tags when they did not show, so that a person finds it by its
+    /// number; one that showed goes on showing.
+    pub(super) fn lodge_in(&mut self, index: usize) {
+        let Some(host) = self.outputs.get(index) else {
+            return;
+        };
+        let there = |name: &str| self.outputs.iter().any(|o| o.name == name);
+        for window in self.windows.iter_mut().filter(|w| !there(&w.output)) {
+            let gone = self.gone.iter().find(|o| o.name == window.output);
+            let hidden = gone.is_some_and(|o| o.selected & window.tags == 0);
+            let stays = hidden || window.tags & host.selected != 0;
+            window.lodge(Home {
+                output: host.name.clone(),
+                tags: if stays { window.tags } else { host.selected },
+            });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

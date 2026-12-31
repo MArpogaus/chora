@@ -58,6 +58,10 @@ pub enum Event {
         /// Who draws the frame of the window.
         #[serde(default)]
         decoration: Option<Decoration>,
+        /// The surface of the xdg parent now: a program, as the desktop
+        /// portal, may name or change it after `surface.created`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parent: Option<String>,
     },
     /// The client destroyed or unmapped a surface.
     #[serde(rename = "surface.destroyed")]
@@ -96,6 +100,12 @@ pub enum Event {
         surface: String,
         /// The change.
         request: SurfaceRequest,
+        /// Whether the person stands behind an `activate`: a taskbar asks,
+        /// or a client with a press of theirs, and they pressed nothing
+        /// since. Else the client asks on its own, maybe in the middle of
+        /// a word that they type elsewhere.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        asked: bool,
     },
     /// A client asks to change a node that another client owns (D31).
     /// Only the owner of the node gets it; it decides by doing the

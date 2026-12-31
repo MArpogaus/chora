@@ -15,7 +15,10 @@ use std::{
 };
 
 use super::{RpcError, Socket, private_dir, socket_rule};
-use crate::state::{ClientState, Slot, State};
+use crate::{
+    client::{ClientState, Slot},
+    state::State,
+};
 use chora_scene::Command;
 use chora_scene::ipc::Capability;
 
@@ -92,10 +95,10 @@ impl State {
         let wayland = self.loop_handle.insert_source(
             Generic::new(wayland, Interest::READ, Mode::Level),
             move |_, listener, state| {
-                while let Ok((stream, _)) = listener.accept() {
-                    if count.load(Ordering::Relaxed) < MAX_PER_SOCKET_U32 {
-                        state.insert_named_client(stream, &owner, &count);
-                    }
+                if let Err(err) = state.accept_named(listener, &owner, &count) {
+                    tracing::warn!("{owner:?}: accepting fails, pausing for a second: {err}");
+                    let token = state.ipc.clients.get(&owner).map(|s| s.wayland);
+                    state.pause_listener(token);
                 }
                 Ok(PostAction::Continue)
             },
@@ -118,6 +121,26 @@ impl State {
         Ok(json!({"path": dir.join(IPC), "wayland": dir.join(WAYLAND)}))
     }
 
+    /// Accepts every waiting Wayland client of the client socket of a name,
+    /// and drops those beyond its cap.
+    fn accept_named(
+        &mut self,
+        listener: &UnixListener,
+        name: &str,
+        count: &Arc<AtomicU32>,
+    ) -> std::io::Result<()> {
+        loop {
+            match listener.accept() {
+                Ok((stream, _)) if count.load(Ordering::Relaxed) < MAX_PER_SOCKET_U32 => {
+                    self.insert_named_client(stream, name, count);
+                }
+                Ok(_) => {}
+                Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => return Ok(()),
+                Err(err) => return Err(err),
+            }
+        }
+    }
+
     /// Inserts a Wayland client of the client socket of a name, with the
     /// grants of the name at this moment.
     /// Clients that went leave the list here.
@@ -128,6 +151,7 @@ impl State {
             .collect();
         count.fetch_add(1, Ordering::Relaxed);
         let data = ClientState {
+            ended: self.ended.clone(),
             name: Some(name.into()),
             granted,
             _slot: Some(Slot(count.clone())),

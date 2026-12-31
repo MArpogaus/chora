@@ -5,10 +5,10 @@ use chora_kit::{part::Host, wm::Created};
 use super::windows::cube_off_of;
 use super::{
     ClientError, Command, Config, DESKTOPS, EVENTS, Effects, ExportMethod, HashMap, Instant, KEYS,
-    KeyAction, Launches, METHODS, Mixer, NAME, NodeKind, OutputInfo, PropsUpdate, ROOT, RpcError,
-    Runtime, Screen, Screens, Sound, Theme, WINDOWS, Wm, apps, decoration, desk, desk::Desktop,
-    desk_id, float, give, grab_keys, grab_keys_of, hosted::CubeKeys, max_scale, move_method, panel,
-    panel::Panel, settings, taskbar, window, without_reserve,
+    KeyAction, Launches, METHODS, Mixer, NAME, NodeKind, OutputInfo, PropsUpdate, ROOT, Rect,
+    RpcError, Runtime, Screen, Screens, Sound, Theme, WINDOWS, Wm, apps, decoration, desk,
+    desk::Desktop, desk_id, float, give, grab_keys, grab_keys_of, hosted::CubeKeys, max_scale,
+    move_method, panel, panel::Panel, settings, taskbar, window, without_reserve,
 };
 use chora_draw::fade::Fade;
 
@@ -141,6 +141,7 @@ impl Wm {
             volume_read: Instant::now(),
         };
         wm.clock = wm.now();
+        chora_kit::display::start(&mut wm)?;
         wm.helper.ask(&mut wm.rt.conn);
         let old_root = wm.take_kept()?;
         wm.mixer.refresh();
@@ -203,7 +204,7 @@ impl Wm {
                 pid: None,
                 token: None,
                 asked: false,
-                parent: None,
+                parent: self.kept.get(&node.id).and_then(|k| k.parent.clone()),
             };
             let changes = self.book.claim(&node.id, node.to.as_deref(), None);
             self.settle(changes, Some(&facts))?;
@@ -392,10 +393,22 @@ impl Wm {
     /// Applies a transaction, with the logical sizes of the pictures.
     pub(super) fn apply(&mut self, mut commands: Vec<Command>) -> Result<(), ClientError> {
         let floated = self.sync_floats(&mut commands);
+        self.whole_pixels(&mut commands);
         self.theme.size_images(&mut commands);
         self.rt.conn.apply(commands)?;
         self.tell_floats(floated);
         Ok(())
+    }
+
+    /// The menus and the dialogs, with what is in them, stand on whole
+    /// pixels. A window with its frame stays where the person put it.
+    fn whole_pixels(&self, commands: &mut [Command]) {
+        let outputs: Vec<Rect> = self.screens.iter().map(Screen::whole).collect();
+        self.theme.whole_pixels(commands, &outputs, |id| {
+            decoration::surface_of(id).is_some()
+                || decoration::Part::of(id).is_some()
+                || self.index(id).is_some()
+        });
     }
 
     /// Applies a transaction, as [`Self::apply`], and returns the error of

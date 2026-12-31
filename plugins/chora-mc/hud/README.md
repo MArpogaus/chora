@@ -3,9 +3,9 @@
 The HUD folder of `chora-mc` for the HUD host `chora-assistant`, after
 `docs/mc-style.md`: no box, Inter for the frame, the accent of mc
 on the state word. At the top right of the work area, on the first line of
-the margin column of mc (19 pixels from the top and 56 from the right edge),
+the margin column of mc (34 pixels from the top and 56 from the right edge),
 a small mark shows the state of the voice agent with its state word at 14
-pixels in `accent`, and the sentence stands beside them as plain text
+pixels in `accent`, and the sentence stands in the row of the footer as plain text
 without a box. The helpers are mc's own rows in its column, in its colours
 of state, and the door of the chat is its line `Chat with a helper ...`:
 the host draws no row and no pill there. A click on the mark mutes the mic,

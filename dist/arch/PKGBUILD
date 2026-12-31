@@ -11,11 +11,12 @@ url='https://github.com/MArpogaus/chora'
 # fonts and a wallpaper under their own licenses (flavors/xp/theme/README.md),
 # chora-voice the MIT model of Silero VAD, chora-mc its font.
 license=('GPL-3.0-or-later AND GPL-2.0-or-later AND GPL-3.0-only AND LGPL-2.1-or-later AND MIT AND OFL-1.1 AND CC-BY-SA-4.0 AND LPPL-1.3c')
-depends=(fontconfig 'fuzzel>=1.11' gcc-libs glibc libdisplay-info libdrm libinput libxkbcommon mesa seatd systemd-libs wayland)
+# The tiling flavor has no terminal without foot and no bar without waybar and
+# jq. The crate libdisplay-info of Smithay takes no version 0.4 of the library.
+depends=(fontconfig 'foot>=1.26' 'fuzzel>=1.11' gcc-libs glibc jq 'libdisplay-info<0.4' libdrm libinput libxkbcommon mesa seatd systemd-libs waybar wayland)
 makedepends=(cargo pkgconf)
 optdepends=(
   'uwsm: the sessions managed by uwsm'
-  'foot>=1.26: the terminal of the tiling flavor'
   'grim: the screenshots of the tiling flavor'
   'slurp: the area of a screenshot of the tiling flavor'
   'wf-recorder: the screencast door (screencast.sh records the screen with it)'
@@ -25,13 +26,11 @@ optdepends=(
   'inter-font: the labels of the tiling flavor and of chora-mc'
   'ttf-dejavu: the fallback faces of chora-assistant (DejaVu Sans, Serif, Sans Mono)'
   'ttf-jetbrains-mono: the font of foot in the tiling flavor'
-  'waybar: the panel of the tiling flavor'
   'swaybg: the wallpaper of the tiling flavor'
   'swayidle: the lock of every look after 5 minutes and before sleep'
   'swaylock>=1.8: the lock screen of every look'
   'kanshi: the output profiles of the tiling flavor'
-  'jq: the tags module in the panel of the tiling flavor'
-  'xwayland-satellite: X11 programs'
+  'xwayland-satellite: X11 programs, 0.8.1 or later'
   'xdg-desktop-portal-wlr: screen sharing'
   'xdg-desktop-portal-gtk: the other portals, such as the file chooser'
   'python: the collectors of chora-mc'

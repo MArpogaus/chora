@@ -235,9 +235,11 @@ impl Construct {
         let waited = i.map(|i| self.waiting.remove(i));
         let by_key = waited.as_ref().is_some_and(|w| w.key);
         let pane = waited.map(|w| w.pane);
-        let launched =
-            pane.is_none() && (self.launched.take()).is_some_and(|t| t.elapsed() < LAUNCHED);
-        let force = pane.is_some() || launched;
+        let launched = pane.is_none()
+            && window.parent.is_none()
+            && (self.launched.take()).is_some_and(|t| t.elapsed() < LAUNCHED);
+        let opener = (window.parent.clone()).filter(|p| self.inside().as_ref() == Some(p));
+        let force = pane.is_some() || launched || opener.is_some();
         if free && !force && !self.overlay && self.face_takes() {
             return self.hand_to_the_faces(surface);
         }
@@ -247,7 +249,8 @@ impl Construct {
             if launched && self.stood_back_at_a_cube() {
                 return self.launch_onto_the_face(surface);
             }
-            if by_key || launched {
+            let dialog = opener.map(|opener| self.dialogs.insert(surface.into(), opener));
+            if by_key || launched || dialog.is_some() {
                 return self.fly_into_window(surface);
             }
             if self.flown.is_some() || self.in_a_face() {
@@ -489,8 +492,9 @@ impl Construct {
 
     /// Removes the pane of a window; the camera in it, or on the way into
     /// it, goes back, and the keyboard to the walk when `walk` is set and
-    /// nobody types into the chat. A window given away leaves the keyboard
-    /// to its new owner.
+    /// nobody types into the chat. After a dialog the camera goes back into
+    /// the window that opened it. A window given away leaves the keyboard to
+    /// its new owner.
     pub(crate) fn forget_with(&mut self, surface: &str, walk: bool) -> Result<(), ClientError> {
         let Some(i) = (self.panes.iter()).position(|p| p.window() == Some(surface)) else {
             return Ok(());
@@ -499,8 +503,15 @@ impl Construct {
         self.unfilled.retain(|s| s != surface);
         self.comes.remove(surface);
         self.own_sizes.remove(surface);
+        self.full.remove(surface);
         self.pulled.remove(surface);
         self.rt.conn.apply(pane.remove().into())?;
+        let opener = (self.dialogs.remove(surface))
+            .filter(|_| walk && !self.chat_types && self.inside().as_deref() == Some(surface))
+            .and_then(|opener| self.panes.iter().position(|p| p.window() == Some(&opener)));
+        if let Some(i) = opener {
+            return self.fly_in(i);
+        }
         let flight = (self.glide)
             .take_if(|g| g.into.as_ref().is_some_and(|f| f.surface == surface))
             .and_then(|g| g.into);

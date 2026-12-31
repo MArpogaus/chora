@@ -931,7 +931,8 @@ impl Agent {
         self.claim_due = !done && !last;
     }
 
-    /// The voice agent closed its connection.
+    /// The voice agent closed its connection: its question ends with it,
+    /// also beside a figure that stays without an agent.
     pub fn voice_gone(&mut self, name: &str) -> Result<Vec<Command>, ClientError> {
         if name == VOICE {
             self.claim_due = true;
@@ -945,6 +946,9 @@ impl Agent {
         self.helpers.clear();
         self.switcher.set_agents("none", chora_kit::clock::now());
         let mut commands = self.sync_assistant(chora_kit::clock::now())?;
+        if self.card.is_some() {
+            commands.extend(self.close_card());
+        }
         commands.extend(self.sync_row()?);
         Ok(commands)
     }
@@ -1007,12 +1011,14 @@ impl Agent {
     }
 
     /// Shows the figure or hides it, as an open chat, a card, the badge of
-    /// the muted mic and the sentence want it.
+    /// the muted mic and the sentence want it. Over a window on the full
+    /// screen every figure is quiet.
     pub fn shown_figure(&mut self) -> Option<Command> {
         let glass = self.values.chat().style == chora_kit::hud::ChatStyle::Glass;
         let glass_chat = glass && self.chat.is_open();
         let beside = self.card.is_some() || self.badge;
-        self.assistant.as_mut()?.show(beside, glass_chat)
+        let rests = self.values.quiet || (self.switcher.full_screen() && !self.chat.is_open());
+        self.assistant.as_mut()?.show((beside, rests), glass_chat)
     }
 
     /// Shows, moves into its state or removes the figure, as the agent,

@@ -9,11 +9,17 @@ use std::{
 
 use crate::xdg;
 
+mod locale;
+use locale::{Translated, session_locale};
+
 /// The fields of a desktop file that a menu uses.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Entry {
     /// The name.
     pub name: String,
+    /// The name without a language, by which a program and its settings page
+    /// know each other.
+    pub plain_name: String,
     /// The command line without field codes.
     pub exec: String,
     /// The icon name, or the path of an icon file.
@@ -26,6 +32,8 @@ pub struct Entry {
     pub keywords: Vec<String>,
     /// The program that must be installed, when the file names one.
     pub try_exec: String,
+    /// The directory that the program starts in, when the file names one.
+    pub path: String,
     /// The program runs in a terminal.
     pub terminal: bool,
     /// Hidden, not shown, or not an application.
@@ -46,13 +54,27 @@ pub fn applications() -> Vec<Entry> {
 /// `/` names nothing.
 #[must_use]
 pub fn app_name(dirs: &[PathBuf], app_id: &str) -> Option<String> {
+    Some(app(dirs, app_id)?.name).filter(|name| !name.is_empty())
+}
+
+/// The icon of the program with this application id, from the same file as
+/// its [`app_name`]: a name or a path.
+#[must_use]
+pub fn app_icon(dirs: &[PathBuf], app_id: &str) -> Option<String> {
+    Some(app(dirs, app_id)?.icon).filter(|icon| !icon.is_empty())
+}
+
+fn app(dirs: &[PathBuf], app_id: &str) -> Option<Entry> {
     if app_id.contains('/') {
         return None;
     }
     let file = format!("applications/{app_id}.desktop");
     let path = (dirs.iter().map(|dir| dir.join(&file))).find(|path| path.is_file())?;
-    let entry = parse(&crate::read_text(&path, crate::MAX_TEXT).ok()?, &[])?;
-    Some(entry.name).filter(|name| !name.is_empty())
+    parse(
+        &crate::read_text(&path, crate::MAX_TEXT).ok()?,
+        &[],
+        &session_locale(),
+    )
 }
 
 /// When something was last installed or removed: the times of the folders
@@ -72,6 +94,7 @@ pub fn installed_at() -> Vec<Option<std::time::SystemTime>> {
 pub fn applications_in(dirs: &[PathBuf]) -> Vec<Entry> {
     let desktops = current_desktops();
     let desktops: Vec<&str> = desktops.iter().map(String::as_str).collect();
+    let locale = session_locale();
     let mut seen = HashSet::new();
     let mut entries = Vec::new();
     for dir in dirs {
@@ -81,7 +104,7 @@ pub fn applications_in(dirs: &[PathBuf]) -> Vec<Entry> {
         files.retain(|(id, _)| seen.insert(id.clone()));
         entries.extend(files.into_iter().filter_map(|(_, path)| {
             let text = crate::read_text(&path, crate::MAX_TEXT).ok()?;
-            parse(&text, &desktops)
+            parse(&text, &desktops, &locale)
         }));
     }
     entries
@@ -120,9 +143,12 @@ fn desktop_files(dir: &Path, base: &Path) -> Vec<(String, PathBuf)> {
 
 /// The `[Desktop Entry]` group of a desktop file, if it has one with a
 /// name. `desktops` are the names of the current desktop for `OnlyShowIn`
-/// and `NotShowIn`.
-fn parse(text: &str, desktops: &[&str]) -> Option<Entry> {
+/// and `NotShowIn`, `locale` the names of the locale of the session. The words without a
+/// language stay keywords beside their translations: a person knows a
+/// program by either.
+fn parse(text: &str, desktops: &[&str], locale: &[String]) -> Option<Entry> {
     let mut entry = Entry::default();
+    let [mut name, mut generic, mut keywords] = [(); 3].map(|()| Translated::default());
     let mut found = false;
     let mut group = false;
     for line in text.lines().map(str::trim) {
@@ -136,14 +162,21 @@ fn parse(text: &str, desktops: &[&str]) -> Option<Entry> {
         };
         let value = unescape(value.trim());
         let listed = value.split(';').any(|d| desktops.contains(&d));
-        match key.trim() {
-            "Name" => entry.name = value,
+        let key = key.trim();
+        let (key, tag) = match key.strip_suffix(']').and_then(|k| k.split_once('[')) {
+            Some((key, tag)) => (key, Some(tag)),
+            None => (key, None),
+        };
+        match key {
+            "Name" => name.take(tag, value, locale),
+            "GenericName" => generic.take(tag, value, locale),
+            "Keywords" => keywords.take(tag, value, locale),
+            _ if tag.is_some() => {}
             "Exec" => entry.exec = strip_field_codes(&value),
             "Icon" => entry.icon = value,
             "Categories" => entry.categories = list(&value),
-            "GenericName" => entry.generic = value,
-            "Keywords" => entry.keywords = list(&value),
             "TryExec" => entry.try_exec = value,
+            "Path" => entry.path = value,
             "Terminal" => entry.terminal = value == "true",
             "Type" => entry.hidden |= value != "Application",
             "NoDisplay" | "Hidden" => entry.hidden |= value == "true",
@@ -151,6 +184,15 @@ fn parse(text: &str, desktops: &[&str]) -> Option<Entry> {
             "NotShowIn" => entry.hidden |= listed,
             _ => {}
         }
+    }
+    let (keywords, plain) = keywords.both();
+    entry.plain_name.clone_from(&name.plain);
+    entry.keywords = list(&keywords);
+    entry.keywords.extend(list(&plain.unwrap_or_default()));
+    for (field, words) in [(&mut entry.name, name), (&mut entry.generic, generic)] {
+        let (value, plain) = words.both();
+        *field = value;
+        entry.keywords.extend(plain.filter(|p| !p.is_empty()));
     }
     (found && !entry.name.is_empty()).then_some(entry)
 }
@@ -206,7 +248,19 @@ impl Entry {
     #[must_use]
     pub fn installed(&self, on_path: impl Fn(&str) -> bool) -> bool {
         (self.try_exec.is_empty() || installed(&self.try_exec, &on_path))
-            && installed(&self.exec, &on_path)
+            && installed_in(&self.path, &self.exec, &on_path)
+    }
+
+    /// The command that starts the program as [`command`] gives it, in the
+    /// directory of the entry.
+    #[must_use]
+    pub fn command(&self, terminal: &str) -> String {
+        let command = command(self.exec.clone(), self.terminal, terminal);
+        if self.path.is_empty() {
+            command
+        } else {
+            format!("cd {} && {command}", crate::shared::quote(&self.path))
+        }
     }
 }
 
@@ -223,6 +277,11 @@ pub fn on_path(program: &str) -> bool {
 /// the shell can tell.
 #[must_use]
 pub fn installed(command: &str, on_path: impl Fn(&str) -> bool) -> bool {
+    installed_in("", command, on_path)
+}
+
+/// As [`installed`], for a command that starts in the directory `dir`.
+fn installed_in(dir: &str, command: &str, on_path: impl Fn(&str) -> bool) -> bool {
     let Some(word) = command.split_whitespace().next() else {
         return false;
     };
@@ -230,9 +289,19 @@ pub fn installed(command: &str, on_path: impl Fn(&str) -> bool) -> bool {
         return true;
     }
     if word.contains('/') {
-        return Path::new(word).is_file();
+        return Path::new(dir).join(word).is_file();
     }
     on_path(word)
+}
+
+/// A command of [`Entry::command`] without the change into the folder of
+/// its entry.
+#[must_use]
+pub fn without_folder(command: &str) -> &str {
+    command
+        .strip_prefix("cd '")
+        .and_then(|rest| rest.split_once("' && "))
+        .map_or(command, |(_, program)| program)
 }
 
 /// The command of a program, in the terminal if it needs one. The entry of
@@ -267,9 +336,13 @@ pub struct Launcher {
 pub fn launcher(path: &Path, terminal: &str) -> Option<Launcher> {
     let desktops = current_desktops();
     let desktops: Vec<&str> = desktops.iter().map(String::as_str).collect();
-    let entry = parse(&crate::read_text(path, crate::MAX_TEXT).ok()?, &desktops)?;
+    let entry = parse(
+        &crate::read_text(path, crate::MAX_TEXT).ok()?,
+        &desktops,
+        &session_locale(),
+    )?;
     (!entry.hidden && !entry.exec.is_empty()).then(|| {
-        let command = command(entry.exec, entry.terminal, terminal);
+        let command = entry.command(terminal);
         Launcher {
             name: entry.name,
             icon: entry.icon,
@@ -298,13 +371,13 @@ Exec=gedit --other
 
     #[test]
     fn a_desktop_file_gives_its_main_group() {
-        let entry = parse(FILE, &[]).expect("an entry");
+        let entry = parse(FILE, &[], &[]).expect("an entry");
         assert_eq!(entry.name, "Text Editor");
         assert_eq!(entry.exec, "gedit --new-window");
         assert_eq!(entry.icon, "accessories-text-editor");
         assert_eq!(entry.categories, ["GNOME", "GTK", "Utility", "TextEditor"]);
         assert!(!entry.hidden && !entry.terminal);
-        assert_eq!(parse("Name=x\n", &[]), None);
+        assert_eq!(parse("Name=x\n", &[], &[]), None);
     }
 
     #[test]
@@ -312,7 +385,8 @@ Exec=gedit --other
         let dir = crate::testing::TempDir::new("app-name");
         let data = dir.path().join("data");
         std::fs::create_dir_all(data.join("applications")).unwrap();
-        std::fs::write(data.join("applications/org.gedit.desktop"), FILE).unwrap();
+        let file = FILE.replace("Name[de]", "X-Name");
+        std::fs::write(data.join("applications/org.gedit.desktop"), file).unwrap();
         std::fs::write(dir.path().join("outside.desktop"), FILE).unwrap();
         let dirs = [dir.path().join("none"), data];
         let name = app_name(&dirs, "org.gedit");
@@ -324,8 +398,12 @@ Exec=gedit --other
     #[test]
     fn hidden_and_foreign_entries_hide() {
         let hidden = |extra: &str, desktops: &[&str]| {
-            parse(&format!("[Desktop Entry]\nName=a\n{extra}\n"), desktops)
-                .is_some_and(|e| e.hidden)
+            parse(
+                &format!("[Desktop Entry]\nName=a\n{extra}\n"),
+                desktops,
+                &[],
+            )
+            .is_some_and(|e| e.hidden)
         };
         assert!(hidden("NoDisplay=true", &[]));
         assert!(hidden("Hidden=true", &[]));
@@ -340,7 +418,7 @@ Exec=gedit --other
     fn the_words_of_a_search_and_the_program_to_try_are_read() {
         let text = "[Desktop Entry]\nName=Pad\nExec=pad\nGenericName=Text Editor\n\
                     Keywords=notes;write;\nTryExec=/opt/pad/bin/pad\n";
-        let entry = parse(text, &[]).expect("an entry");
+        let entry = parse(text, &[], &[]).expect("an entry");
         assert_eq!(entry.generic, "Text Editor");
         assert_eq!(entry.keywords, ["notes", "write"]);
         assert_eq!(entry.try_exec, "/opt/pad/bin/pad");

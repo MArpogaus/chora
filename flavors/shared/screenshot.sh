@@ -2,11 +2,10 @@
 # A screenshot in every look: all screens, without the virtual outputs of
 # the cube, which grim cannot copy, or with `area` the part that slurp lets
 # you select. The file goes to Screenshots in the pictures folder
-# (`xdg-user-dir PICTURES` when that is installed, else XDG_PICTURES_DIR,
-# else ~/Pictures) and has the time as its name; a second one in the same
-# second gets a number. A copy goes to the clipboard when wl-copy is there, and
-# a notice names the file and its folder, or the reason when grim fails, or
-# grim or slurp is missing. German with a German locale. grim is needed, and slurp for
+# (user_folder of notice.sh) and has the time as its name; a second one in the same
+# second gets a number. A notice names the file and its folder, or the reason
+# when grim fails, or grim or slurp is missing, and then a copy goes to the
+# clipboard when wl-copy is there. German with a German locale. grim is needed, and slurp for
 # an area. A press on the notice opens the picture; the script waits for that
 # as long as the notice shows (notice.sh).
 # Usage: sh screenshot.sh [full|area]
@@ -15,12 +14,7 @@ de*) saved="Bildschirmfoto gespeichert" failed="Bildschirmfoto fehlgeschlagen" m
 *) saved="Screenshot saved" failed="Screenshot failed" missing="is not installed" ;;
 esac
 . "$(dirname "$0")/notice.sh"
-pictures=""
-if command -v xdg-user-dir >/dev/null 2>&1; then
-    pictures=$(xdg-user-dir PICTURES 2>/dev/null)
-    [ "$pictures" = "$HOME" ] && pictures=""
-fi
-dir=${pictures:-${XDG_PICTURES_DIR:-$HOME/Pictures}}/Screenshots
+dir=$(user_folder PICTURES Pictures)/Screenshots
 # mkdir-ok: the Screenshots folder of the user pictures, not a runtime directory
 mkdir -p "$dir" || exit 1
 name=$dir/$(date +%Y-%m-%d_%H-%M-%S)
@@ -48,8 +42,8 @@ fi || {
     notice Screenshot "$failed" "${reason:-grim failed}"
     exit 1
 }
-if command -v wl-copy >/dev/null 2>&1; then
-    wl-copy <"$file" 2>/dev/null
-fi
 notice Screenshot "$saved" "$(place "$file")"
+if command -v wl-copy >/dev/null 2>&1; then
+    wl-copy --type image/png <"$file" 2>/dev/null
+fi
 opens_when_pressed "$file"

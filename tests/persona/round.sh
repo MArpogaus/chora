@@ -97,7 +97,7 @@ probe() {
     # shellcheck disable=SC2016 # the inner shell expands its own $$ and arguments
     WAYLAND_DISPLAY=$socket XDG_RUNTIME_DIR=$(sed -n 's/^XDG_RUNTIME_DIR=//p' "$env_file") \
         setsid bash -c 'echo $$ >"$1"; shift; exec "$@"' _ "$report.pid" \
-        "$dir/bin/chora-probe" window 200 200 200 --report >"$report" 2>"$report.err" </dev/null &
+        "$dir/bin/chora-probe" window 200 200 200 --title "Probe window" --server-deco --report >"$report" 2>"$report.err" </dev/null &
     PERSONA_ENV=$env_file python3 -I "$repo/tests/persona/check.py" wait-app chora-probe 20
     waited=$?
     pid=$(cat "$report.pid" 2>/dev/null || true)
