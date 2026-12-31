@@ -55,11 +55,12 @@ honest state words.
    plugin holds (`help::rows`), grouped "Start and find", "The helper",
    "Windows" and "The computer", one key cap per chord: button face, 1 px `#8C8A7F`, 2 px at
    the bottom. A binding that the plugin does not hold is not listed, and
-   a test fails when a bound key is missing from the table.
+   a test fails when a bound key is missing from the table, but for the
+   microphone and the brightness, whose keys carry their picture.
 
 ## The Start menu
 
-6. **Two pinned rows, then recent programs.** All rows are 40 px high; the
+6. **Two pinned rows, then programs.** All rows are 40 px high; the
    pinned ones have a bold name and a grey line of plain words: Terminal "Type
    commands", Chat with a helper "Ask in your words". The
    rows below a rule are in regular weight, with no subtitle:
