@@ -70,7 +70,7 @@ pub fn run_box(args: &[String]) {
         return;
     };
     let fuzzel = ["fuzzel", "--config", file].map(String::from);
-    chora_kit::launcher::run(&fuzzel, terminal, None);
+    chora_kit::launcher::run(&fuzzel, terminal, None, None);
 }
 
 #[cfg(test)]

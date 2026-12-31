@@ -887,7 +887,7 @@ struct Construct {
 }
 
 fn main() -> ExitCode {
-    chora_kit::menu::or_launch(menus::PROGRAM, || {
+    chora_kit::menu::or_launch(menus::PROGRAM, None, || {
         let args = Args::parse();
         runtime::start(NAME, (args.print_config, config::DEFAULT), || play(&args))
     })
