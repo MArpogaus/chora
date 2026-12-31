@@ -243,12 +243,21 @@ impl<S: Settings> File<S> {
         let path = self.path.display();
         match crate::read_text(&self.path, crate::MAX_TEXT) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Ok(_) if self.locked() => Err(RpcError::rejected(format!(
+                "the settings file {path} is read-only and stays: allow writing to save"
+            ))),
             Ok(text) if self.has_settings_of(&text) => Ok(()),
             Ok(_) => Err(RpcError::rejected(format!(
                 "the settings file {path} has an edit and stays: call settings.reload to take it"
             ))),
             Err(e) => Err(RpcError::rejected(format!("{path}: {e}"))),
         }
+    }
+
+    /// Whether the person made the file read-only: a save puts a new file in
+    /// its place, which the mode of the old one does not stop.
+    fn locked(&self) -> bool {
+        std::fs::metadata(&self.path).is_ok_and(|file| file.permissions().readonly())
     }
 
     /// Whether a text has the settings that the plugin last read or wrote.
@@ -976,6 +985,22 @@ pub(crate) mod tests {
         std::fs::remove_file(&path).unwrap();
         file.save().unwrap();
         assert!(path.exists(), "a file that is gone has no edit");
+    }
+
+    /// A file that the person made read-only is theirs alone.
+    #[test]
+    fn a_save_leaves_a_read_only_file() {
+        let dir = crate::testing::TempDir::new("read-only");
+        let path = dir.path().join("demo.yaml");
+        std::fs::write(&path, "gap: 9\n").unwrap();
+        let mut mode = std::fs::metadata(&path).unwrap().permissions();
+        mode.set_readonly(true);
+        std::fs::set_permissions(&path, mode).unwrap();
+        let mut file = File::<Demo>::load(path.clone(), DEFAULT).unwrap();
+        file.set(json!({"gap": 5})).unwrap();
+        let err = file.save().unwrap_err();
+        assert!(err.message.contains("read-only"), "{}", err.message);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "gap: 9\n");
     }
 
     /// A value at a wrong place of the file, which may be a secret,
