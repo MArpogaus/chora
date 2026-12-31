@@ -271,6 +271,9 @@ pub struct State {
     /// The pointer in layout coordinates. Smithay keeps it in scene
     /// coordinates; the two differ under a camera that is not the default.
     pub pointer_layout: Point<f64, Logical>,
+    /// The surface that heard last where the pointer is on it, and that
+    /// place.
+    pub pointer_told: Option<(WlSurface, Point<f64, Logical>)>,
     /// The time of the last move or button of the pointer.
     pub pointer_time: InputTime,
     /// When the injection mark goes away; `None` while none shows (D23).
@@ -543,6 +546,7 @@ impl State {
             lid: crate::output::Lid::default(),
             output_management: OutputManagement::new(&dh),
             pointer_layout: Point::default(),
+            pointer_told: None,
             pointer_time: InputTime::now(),
             inject_mark: None,
             cursor_status: CursorImageStatus::default_named(),

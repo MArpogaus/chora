@@ -716,16 +716,22 @@ pub fn move_pointer(state: &mut State, layout: Point<f64, Logical>, time: InputT
     let pointer = state.pointer();
     let under =
         under.filter(|(surface, _)| !state.client_drag || state.takes_part_in_drags(surface));
-    pointer.motion(
-        state,
-        under.clone(),
-        &MotionEvent {
-            location: spot.scene,
-            serial: SERIAL_COUNTER.next_serial(),
-            time,
-        },
-    );
-    pointer.frame(state);
+    let told = under.clone().map(|(s, at)| (s, spot.scene - at));
+    let focused = pointer.current_focus();
+    let same = focused.as_ref() == told.as_ref().map(|(s, _)| s) && told == state.pointer_told;
+    if moved || !same {
+        state.pointer_told = told;
+        pointer.motion(
+            state,
+            under.clone(),
+            &MotionEvent {
+                location: spot.scene,
+                serial: SERIAL_COUNTER.next_serial(),
+                time,
+            },
+        );
+        pointer.frame(state);
+    }
     if let Some((surface, location)) = under.filter(|(s, _)| state.focused_or_unnamed(s)) {
         activate_constraint(&pointer, &surface, spot.scene - location);
     }
@@ -1626,6 +1632,30 @@ pub(crate) mod tests {
                 .collect();
             assert_eq!(buttons, [true, false], "tap {tap_too}");
         }
+    }
+
+    /// A look counts time with animations, and each step told the window
+    /// under a resting pointer its place anew: a film never hid its buttons,
+    /// and a program woke up 60 times a second. A window that moves under the
+    /// pointer still hears it.
+    #[test]
+    fn a_resting_pointer_over_a_window_at_rest_tells_nothing() {
+        let (mut core, mut wayland, window, mut wm, _xp) = window_and_menu();
+        wayland.attach(&mut core, &window, (400, 400));
+        move_to(&mut core, 300.0, 300.0);
+        wayland.roundtrip(&mut core);
+        assert!(!wayland.take_pointer_events().is_empty(), "it is over it");
+        let mut hears = |core: &mut Core| {
+            core.state.refresh_pointer();
+            wayland.roundtrip(core);
+            wayland.take_pointer_events().len()
+        };
+        assert_eq!([hears(&mut core), hears(&mut core)], [0, 0]);
+        let moves =
+            json!([{"update": {"id": "s1", "props": {"transform": {"translate": [10, 0]}}}}]);
+        apply(&mut wm, &mut core, &moves);
+        assert!(hears(&mut core) > 0, "the window moved");
+        assert_eq!(hears(&mut core), 0);
     }
 
     /// The lone tap of Super belongs to a look, and the window still knows
