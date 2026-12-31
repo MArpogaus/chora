@@ -25,6 +25,9 @@ const NEEDED: [&str; 8] = [
     "hud",
     "label",
 ];
+/// The contents of 0.9.0-rc.3 that are none any more: the notices, the urgent
+/// ones and the questions stand in the margin without a rule.
+const GONE: [&str; 3] = ["notify", "urgent", "confirm"];
 /// The most styles that one style can build on, in a row.
 const MAX_DEPTH: usize = 8;
 
@@ -527,6 +530,34 @@ impl Settings for Config {
         Some(&mut self.common.system)
     }
 
+    /// A list of the file replaces the one of the default, so one of an
+    /// earlier version lacks what mc draws with today: the default gives it.
+    fn refuse(&mut self) -> Vec<String> {
+        let Ok(default) = serde_saphyr::from_str::<Self>(DEFAULT) else {
+            return Vec::new();
+        };
+        for (name, style) in default.styles {
+            if NEEDED.contains(&name.as_str()) {
+                self.styles.entry(name).or_insert(style);
+            }
+        }
+        let mut warnings = Vec::new();
+        let presets = self.presets.values_mut().map(|preset| &mut preset.rules);
+        for rules in presets.chain([&mut self.rules]) {
+            rules.retain(|rule| {
+                let name = rule.content.as_deref().unwrap_or_default();
+                let gone = GONE.contains(&name) && !self.contents.contains_key(name);
+                if gone {
+                    warnings.push(format!("chora-mc: a rule for {name} is dropped: {name} stands in the margin without one"));
+                } else if let Some(content) = default.contents.get(name) {
+                    (self.contents.entry(name.to_owned())).or_insert_with(|| content.clone());
+                }
+                !gone
+            });
+        }
+        warnings
+    }
+
     /// Both themes, so that a switch of the theme cannot fail.
     /// Two spellings of one key would lose one grab at runtime.
     fn check(&self) -> Result<(), String> {
@@ -783,6 +814,13 @@ mod tests {
     #[test]
     fn one_binding_gives_the_same_system_action_in_every_look() {
         look::one_binding_gives_the_same_system_action::<Look>();
+    }
+
+    /// A person who updates from 0.9.0-rc.3 keeps the settings of its file.
+    #[test]
+    fn the_settings_file_of_0_9_0_rc_3_loads() {
+        let config: Config = chora_kit::testing::release_settings("chora-mc.yaml", DEFAULT);
+        assert_eq!(config.scale.base, 18.0, "as the file says");
     }
 
     /// A `settings.set` of a binding merges into the common settings that

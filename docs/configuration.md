@@ -201,8 +201,7 @@ are booleans, so `no` stays the string `no`.
 
 The plugins `chora-tiling`, `chora-xp`, `chora-notify`,
 `chora-assistant`, `chora-mc` and `chora-construct` and the service
-`chora-voice` read their settings file (D62) as strict YAML too. If the file does not parse or check, for example because an
-update removed a key, the plugin does not stop. It starts with its
+`chora-voice` read their settings file (D62) as strict YAML too. If the file does not parse or check, the plugin does not stop. It starts with its
 default settings, writes the error to its log and does not change the
 file. The four looks also show a notice with the file, the line and the key,
 which stays until you click it.
@@ -228,6 +227,22 @@ A key name that the core does not know, such as `Super+Enter` for
 `Super+Return`, does not break the file. The plugin starts without this
 binding and writes its name to the log. A change that brings another such
 key later fails.
+
+### Keys that moved
+
+A look reads past the few keys that an earlier version had, and applies
+the rest of the file. A notice names each with its new place, once for each
+version. The value does not move by itself, and the file stays as it is.
+
+| Key | Now |
+|-----|-----|
+| `theme` of `chora-mc` and `chora-construct`, `look.theme` of `chora-tiling` | `appearance.dark` in `settings.yaml`, for every look |
+| `keys` of `chora-construct` | `bindings`; the keys of the old list do not apply |
+| `assistant` of `chora-xp` | `enabled` in `chora-assistant.yaml` |
+| `voice_hud: true`, `false` or `own` | none; `enabled` in `chora-assistant.yaml` turns the helper off |
+
+A key with a typing error still breaks the file. An empty file, or one with
+only comments, has the default settings.
 
 ### An old list of keys
 
@@ -1197,7 +1212,7 @@ The settings file is `~/.config/chora/chora-construct.yaml` (D62);
 | `effects` | `[]` | `[wobbly]`: a pane of an own window bends in 3D while the modifier drags it, and shakes until it settles, within about a second; the pane bows in depth where it trails the pointer, and its hairline, its glow, its mirror image and its shadow bend and move with it; the pane label hides while a pane moves |
 | `labels` | `true` | the names under the panes and the cube ([the pane label](#the-pane-label)). `false` hides them: a name shows only under the resting pointer and while a question is open. The key `Super+Shift+n`, its row in the key list and `labels.toggle` change it and save it |
 | `test_accept_injected_keys` | `false` | for tests only: the bindings, the keys of the window list and its pointer presses take the input of `input.inject` as the user's (see [Injected keys](#injected-keys)) |
-| `voice_hud` | `host` | `host`, the only value: the HUD host `chora-assistant`, which every flavor starts, draws the voice HUD and the questions with the folder `plugins/chora-construct/hud`, and the construct claims no indicator. Every other value is refused |
+| `voice_hud` | `host` | `host`, the only value: the HUD host `chora-assistant`, which every flavor starts, draws the voice HUD and the questions with the folder `plugins/chora-construct/hud`, and the construct claims no indicator. `true`, `false` and `own` of an earlier version are read past, every other value is refused |
 | `style` | see the file | the elements over the space: `unit`, `radius` and `glow` in logical pixels, the families `font` and `mono`, the `accent`, and per theme the colours `glass`, `edge`, `text`, `muted` and the alpha of the `glow` ([construct style guide](construct-style.md)); a colour below the contrast of rule 5 is an error |
 
 While a cube is open, the construct grabs `Ctrl+Alt+Left` and
@@ -2790,11 +2805,9 @@ that the file leaves out takes its default:
 | `test_accept_injected_keys` | `false` | for tests only: the bindings take the keys of `input.inject` as keys of the user (see [Injected keys](#injected-keys)) |
 | `session` | see above | the commands of `turn_off`, `restart`, `stand_by` and `log_off`; `null` for none |
 
-Migration: a `chora-xp.yaml` from before the split has the key `assistant`,
-which `chora-xp` now rejects as an unknown key, so that it starts with the
-default settings and logs the error with a hint. Move `assistant.enabled` to
-`chora-assistant.yaml` as `enabled`, and remove the key `assistant` from
-`chora-xp.yaml`. Then `settings.reload` or a restart applies the file.
+A `chora-xp.yaml` from before the split has the key `assistant`, which
+`chora-xp` reads past (see [Keys that moved](#keys-that-moved)). Write
+`assistant.enabled` to `chora-assistant.yaml` as `enabled`.
 
 `settings.set` merges its object into the settings (see
 [API](api.md#plugin-methods)), so a change of the wallpaper names only

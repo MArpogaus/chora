@@ -27,6 +27,7 @@
 
 use std::path::{Path, PathBuf};
 
+mod retired;
 mod told;
 
 use crate::runtime;
@@ -443,9 +444,20 @@ fn read<S: Settings>(path: &Path, default: &str) -> Result<(S, Option<String>), 
 /// The settings of the text of a file; the keys that it leaves out come
 /// from `default`.
 fn settings_of<S: Settings>(text: &str, default: &str) -> Result<S, String> {
-    serde_saphyr::from_str_with_options(text, options())
-        .map_err(|e| e.to_string())
-        .and_then(|v| complete(v, default))
+    complete(written::<S>(text)?.0, default)
+}
+
+/// What the text of a file says, without the keys that no look reads any
+/// more, and those keys. A text that is empty or has only comments says
+/// nothing.
+fn written<S: Settings>(text: &str) -> Result<(Value, Vec<&'static retired::Retired>), String> {
+    let mut value: Value =
+        serde_saphyr::from_str_with_options(text, options()).map_err(|e| e.to_string())?;
+    if value.is_null() {
+        value = json!({});
+    }
+    let retired = retired::drop_from::<S>(&mut value);
+    Ok((value, retired))
 }
 
 /// An error of a settings file without the value that it quotes: the
@@ -985,6 +997,22 @@ pub(crate) mod tests {
         std::fs::remove_file(&path).unwrap();
         file.save().unwrap();
         assert!(path.exists(), "a file that is gone has no edit");
+    }
+
+    /// A person who empties the file, or turns all of it into comments, wants
+    /// the defaults back.
+    #[test]
+    fn an_empty_file_has_the_defaults() {
+        let dir = crate::testing::TempDir::new("empty");
+        let path = dir.path().join("demo.yaml");
+        for text in ["", "\n", "# gap: 9\r\n# alles aus\r\n", "---\n"] {
+            std::fs::write(&path, text).unwrap();
+            let mut file = File::<Demo>::load(path.clone(), DEFAULT).unwrap();
+            assert_eq!(file.broken(), None, "{text:?}");
+            assert_eq!(file.value, parse::<Demo>(DEFAULT).unwrap());
+            file.set(json!({"gap": 9})).unwrap();
+            file.save().unwrap();
+        }
     }
 
     /// A file that the person made read-only is theirs alone.

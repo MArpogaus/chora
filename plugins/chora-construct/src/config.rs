@@ -825,6 +825,13 @@ mod tests {
         look::matches_golden(&table, &dir.join("construct.table"));
     }
 
+    /// A person who updates from 0.9.0-rc.3 keeps the settings of its file.
+    #[test]
+    fn the_settings_file_of_0_9_0_rc_3_loads() {
+        let config: Config = chora_kit::testing::release_settings("chora-construct.yaml", DEFAULT);
+        assert_eq!(config.terminal, "foot", "as the file says");
+    }
+
     #[test]
     fn one_binding_gives_the_same_system_action_in_every_look() {
         look::one_binding_gives_the_same_system_action::<Own>();
