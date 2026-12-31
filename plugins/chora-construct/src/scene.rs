@@ -29,7 +29,7 @@ const KEPT: &str = "construct-kept";
 
 /// The commands that take the windows out of the room of an earlier
 /// construct, as plain as the core makes a free window.
-fn keep_windows(windows: &[String]) -> Vec<Command> {
+pub(crate) fn keep_windows(windows: &[String]) -> Vec<Command> {
     let unseen = chora_scene::PropsUpdate {
         visible: Some(false),
         ..chora_scene::PropsUpdate::default()
@@ -57,7 +57,7 @@ fn keep_windows(windows: &[String]) -> Vec<Command> {
     commands
 }
 
-fn removed(id: &str) -> Command {
+pub(crate) fn removed(id: &str) -> Command {
     Command::Remove {
         id: id.into(),
         to: None,
@@ -92,22 +92,7 @@ impl Construct {
         let before = self.before()?;
         let left = self.rt.conn.query(&format!("id:{NAME}"))?.pop();
         let used = left.as_ref().and_then(|node| node.parent.clone());
-        let kept = !self.overlay && !before.windows.is_empty();
-        if left.is_some() {
-            let mut commands = Vec::new();
-            if kept {
-                commands = keep_windows(&before.windows);
-                let focused = self.focused_surface()?;
-                commands.extend(
-                    focused
-                        .filter(|s| before.windows.contains(s))
-                        .map(|_| chora_kit::wm::focus::release()),
-                );
-                self.hidden.clone_from(&before.windows);
-            }
-            commands.push(removed(NAME));
-            self.rt.conn.apply(commands)?;
-        }
+        self.clear_the_room(left.is_some(), &before.windows)?;
         self.remove_left_rooms()?;
         let mut outputs = self.rt.outputs()?;
         outputs.retain(|o| o.is_virtual != Some(true));
@@ -133,10 +118,8 @@ impl Construct {
         self.reopen_left_cube()?;
         let free = self.rt.conn.query("kind:surface")?;
         self.adopt_free(free, &before)?;
-        if kept {
-            self.hidden.retain(|s| !before.windows.contains(s));
-            self.rt.conn.apply(vec![removed(KEPT)])?;
-        }
+        self.hidden.retain(|s| !before.windows.contains(s));
+        self.drop_the_kept()?;
         let start = self.settings.value.start.clone();
         if !start.is_empty() {
             match file::dir().and_then(|d| file::load(&d, &start)) {
@@ -145,6 +128,33 @@ impl Construct {
             }
         }
         Ok(())
+    }
+
+    /// Takes the `windows` of an earlier construct out of its room, which
+    /// goes when it is there still, `left`. A start that died before leaves
+    /// the group with the windows, and maybe no room.
+    fn clear_the_room(&mut self, left: bool, windows: &[String]) -> Result<(), ClientError> {
+        let mut commands = Vec::new();
+        if self.overlay {
+            self.drop_the_kept()?;
+        } else if !windows.is_empty() {
+            commands = keep_windows(windows);
+            if !self.rt.conn.query(&format!("id:{KEPT}"))?.is_empty() {
+                commands.remove(0);
+            }
+            let focused = self.focused_surface()?.filter(|s| windows.contains(s));
+            commands.extend(focused.map(|_| chora_kit::wm::focus::release()));
+            self.hidden = windows.to_vec();
+        }
+        commands.extend(left.then(|| removed(NAME)));
+        self.rt.conn.apply(commands)
+    }
+
+    /// The group of the windows over a restart goes, if it is there.
+    fn drop_the_kept(&mut self) -> Result<(), ClientError> {
+        let kept = self.rt.conn.query(&format!("id:{KEPT}"))?;
+        let gone = kept.iter().map(|node| removed(&node.id)).collect();
+        self.rt.conn.apply(gone)
     }
 
     /// Reads what an earlier construct left. The core forgets what a window

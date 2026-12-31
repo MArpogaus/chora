@@ -551,6 +551,54 @@ pub(crate) mod tests {
         assert_eq!(again.hidden, Vec::<String>::new());
     }
 
+    /// A core as a construct leaves it that died in the midst of its start:
+    /// `s1` and `s2` wait in the group of the restart, and a room is there
+    /// when it was `built`.
+    fn died_in_its_start(built: bool) -> FakeCore {
+        let core = FakeCore::start().selecting();
+        core.outputs(serde_json::json!([output("test")]));
+        let mut first = flavor(&core, &format!("died-{built}"));
+        for id in ["s1", "s2"] {
+            surface(&core.model(), id);
+            first.event(created(id, None)).unwrap();
+        }
+        let mut left = crate::scene::keep_windows(&["s1".to_owned(), "s2".to_owned()]);
+        left.push(crate::scene::removed(NAME));
+        first.rt.conn.apply(left).unwrap();
+        if built {
+            let mut first = flavor(&core, "died-as-it-built");
+            first.build().unwrap();
+            let rest = crate::panes::create(
+                "construct-rest-of-it",
+                chora_scene::NodeKind::Group,
+                NAME,
+                chora_scene::PropsUpdate::default(),
+            );
+            first.rt.conn.apply(vec![rest]).unwrap();
+        }
+        core
+    }
+
+    /// The next start takes the windows out of that group and clears the
+    /// rest away.
+    #[test]
+    fn a_start_that_died_loses_no_window_in_the_next_one() {
+        for built in [false, true] {
+            let core = died_in_its_start(built);
+            let has = |id: &str| chora_kit::testing::has(&core.model(), id);
+            assert_eq!((has("construct-kept"), has(NAME)), (true, built));
+            let mut again = crate::rest::tests::on(&core, &format!("died-again-{built}"));
+            again.start().unwrap();
+            assert_eq!(again.panes.len(), 2, "built: {built}");
+            for id in ["s1", "s2"] {
+                let parent = crate::rest::tests::node(&core, id).unwrap().parent;
+                assert_eq!(parent, Some(crate::window_pane(id)), "built: {built}");
+            }
+            assert!(!has("construct-kept") && !has("construct-rest-of-it"));
+            assert_eq!(again.hidden, Vec::<String>::new());
+        }
+    }
+
     /// G6: six windows stood round the person, who had put one aside and
     /// walked away from where they began. A construct that starts again has every window
     /// where it stood, and the person too.
