@@ -303,8 +303,6 @@ fn a_screen_that_moves_under_an_old_claim_has_its_room() {
     construct.clients.insert("own".into());
     claims(&core, "own");
     construct.sync_rests().unwrap();
-    construct.rests.comers.clear();
-    construct.rests.looks = None;
     let moved = |to: [i32; 2]| {
         let mut listed = screens.lock().unwrap();
         for (output, x) in listed.iter_mut().skip(1).zip(to) {
@@ -312,12 +310,13 @@ fn a_screen_that_moves_under_an_old_claim_has_its_room() {
         }
         listed[1].clone()
     };
-    let output = moved([0, 800]);
+    let output = moved([600, 1400]);
     construct.event(Event::OutputChanged { output }).unwrap();
     let three = "construct-rest-three-construct";
-    assert!(!has(&core.model(), three), "the old claim lies over it");
+    let none = !has(&core.model(), three) && !has(&core.model(), ROOM);
+    assert!(none, "the old claim lies over both");
     let claim = PropsUpdate {
-        claim: Some(Some([0.0, 0.0, 800.0, 600.0])),
+        claim: Some(Some([600.0, 0.0, 800.0, 600.0])),
         ..PropsUpdate::default()
     };
     (core.connect("own").apply(vec![update("own", claim)])).unwrap();
