@@ -207,3 +207,5 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
   in 3 of 3): the gate waited for a keyboard that the walk still had. The construct is right. Repaired in d37cf5417 (12 of 12 under the same freeze). GROUP 33 = e9a109a52 +
   d37cf5417 (hold/g33). The package of 4d9a6f414 (1.7507) installs and starts; the last one is built from group 33.
 - 21:42: dev = d37cf5417 (GROUP 33: 25 CI checks, 18 local steps). The package and the films are made from it.
+- 22:30: the own run of dev on d37cf5417: 51 of 51. Package 1.7509 built, updated, four starts. Films `wt/fix/target/take-33` (five, none red): 417 stills as in the take before
+  but three of the construct (two better: the picture of the demo fills its window; one strip that had just faded). Out: faults, every key alone, until 01-02 08:00.

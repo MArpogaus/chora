@@ -7,7 +7,8 @@
   Killed, frozen, full disk, broken settings, lock screen: 180 sessions and 18 logins, no window closed, no saved work lost. Screens that come and go: about 29 random walks.
 - Built on your word of 12-30: a second screen in construct and mc, all windows of construct at once (`Super+w`), the row "Text size", the
   four font files of mc in the package.
-- Package: PACKAGE. Films: FILMS.
+- Package: `chora-0.9.0-rc.4-1.7509.gd37cf5417.fc44.x86_64.rpm` (47 MB), built from exactly this commit; it updates the one before it in a clean Fedora 44, and all four looks
+  start from it. Films of the same programs: tiling 3:53, construct 3:48, mc 2:23, xp 5:00, a window through all four looks 0:38; each act checked, none red.
 - Simulated users, last word of each: **xp** Rolf and Ben (two screens) yes; Agnes (10 years of Windows XP) not yet: `Win+L` does not lock; the newcomer Vera not
   yet, "but it is close": the first word after the start of Inkscape goes into its picture. **tiling** the same Ben yes, at the desk and with the laptop alone. Una yes, two half days with docking.
   Beatrix yes: her letter died as she undocked, and after the repair it lived through five times out and in ("if Writer dies at the dock once more, my yes is gone").
