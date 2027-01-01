@@ -204,3 +204,8 @@ GIMP's splash (mc, construct): both ordered from the xp session for group 19.
 - construct: a program from an external launcher or the terminal key is not in the kit's list of starts, so the window after its picture is judged as before (xp-9).
 - tiling: two late programs keep both red frames until the person goes to them, so red does not tell which is new; on a narrow window the X of chora and that of the program stand a few
   pixels apart (Rolf).
+- FIRST WORD INTO THE PICTURE (Vera's yes to xp hangs on it alone; xp-10 measured, no code). 40 of 40 pictures say `fixed: true` in the surface.changed with their first size (Writer
+  644x236 after 0.05 s, lives 0.1 s; Inkscape 700x243 after 0.01 s, lives 0.5 s); foot and galculator are never fixed, but Inkscape's real window after the picture is. Every look
+  commands the keyboard already at surface.created, so none can know. Plan: (a) core: `pressed_ms` also in surface.changed with the first size; (b) kit: one answer "now / not yet /
+  aside" for a window of a start, asked at creation and at the first size, the window after a picture is never "not yet"; (c) the looks one by one, tiling first, each with foot
+  typed ahead as the guard. Serves also the window that is created before the first key and shows after it.

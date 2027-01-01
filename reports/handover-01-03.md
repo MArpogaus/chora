@@ -5,8 +5,8 @@
 - Built on your word of 12-30: a second screen in construct and mc, all windows of construct at once (`Super+w`), the row "Text size", the
   four font files of mc in the package.
 - Long runs, package on a clean system, films: from the last code, on 01-02.
-- Simulated users, last word of each: **xp** Rolf and Ben (two screens) yes; Agnes (10 years of Windows XP) not yet: `Win+L` does not lock; a newcomer (12-31) not yet:
-  a second program started quickly was lost (repaired since). **tiling** the same Ben yes, at the desk and with the laptop alone. Una yes, two half days with docking.
+- Simulated users, last word of each: **xp** Rolf and Ben (two screens) yes; Agnes (10 years of Windows XP) not yet: `Win+L` does not lock; the newcomer Vera not
+  yet, "but it is close": the first word after the start of Inkscape goes into its picture. **tiling** the same Ben yes, at the desk and with the laptop alone. Una yes, two half days with docking.
   Beatrix yes: her letter died as she undocked, and after the repair it lived through five times out and in ("if Writer dies at the dock once more, my yes is gone").
   Jon yes, "with one habit: I save and close everything before I log out"; the question at Log out names it now, programs are not waited for. Milan (by keys) yes, "on trial
   for a week", after his sentence stayed whole. Rolf: yes to the
@@ -38,6 +38,7 @@ Start with **tiling**: it has the shared window code and the most rounds of user
   (tried with chora from source, 6 of 6 right; Arch has it).
 - A slow program: a window that comes 1 second or more after its start, while you type elsewhere, opens without the keyboard and marks itself; in
   tiling as a tag with a mark, in xp as a lit task button. Within the first second it takes the keyboard, so that you can type ahead into a terminal.
+  Writer and Inkscape show a picture first: what you type in that moment, mostly one word, is lost (January, the plan is ready).
   If you waited, you get the window, however long it took. Go to a dialog of such a program and close it: you stay in that program. LibreOffice and Inkscape keep to it with each window; GIMP on a very slow start does not yet.
 - A file manager, an editor with a window and an agenda are not in the package: install them by hand.
 - Lock the screen: `Super+Shift+Escape` in every look. `Win+L` does nothing in xp; `bindings: {Super+l: lock}` in `chora-xp.yaml` makes it lock.
