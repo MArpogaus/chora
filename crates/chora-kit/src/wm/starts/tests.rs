@@ -213,7 +213,7 @@ impl Moments {
             (*pid, *asked, *pressed_ms) = (Some(process), press, ago);
         }
         self.starts.hear(&event);
-        let new = Created::of(&event).unwrap();
+        let new = Created::of(&event)?;
         let late = self.starts.comes(&new).map(|(late, _)| late);
         if late != Some(true) {
             self.starts.hear(&focus_changed(Some(id)));
