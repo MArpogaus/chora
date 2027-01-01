@@ -76,6 +76,8 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - 19:40: GROUP 21 = d68ae4c43 on the session branch and hold/g21, six commits on 306167710: outputs-7 (2), tiling-7 (2), xp-8 (2: a menu opened after a start stays, 30 of 30
   against 0 of 30; LATE is 1 s, 240 of 240 live; 3 s stay after a picture that the person waited for). Conflict in xp's wm/tests_moved.rs: both tests stand. CI and the round
   (/tmp/xr/g21a.sh, then g21round.sh) run. xp and tiling rest. Then the SHA goes to programs-flat (A, B, Vera, Rolf), long-runs, clients.
+- 01-01 05:28: mc: Paul says YES, and lost work on the way (typed on the Overview, the late program took the space). Draft swarm/mc-6 allowed, in mc alone = group 25.
+  Films of all looks running since 05:27 (target/take-24, `/tmp/xr/films24.sh`, stills with `sheet24.py`).
 - 01-01 05:30: GROUP 24 is on dev (305d43a5c); the clippy ratchet costs 21 s in CI. `to_dev.sh` refused it once for 6 lines that a formatter had changed; read, then pushed.
   dev's own run on c77821bca: 51 of 51. Orders until 14:00: mc (Paul, last word), scale (weak eyes in tiling and mc at 1366x768, "Extra large").
 - 01-01 05:05: GROUP 23 is on dev (c77821bca, 04:50). construct-give, final: 180 rounds, no gap; loaded median 2.2 s (before 6.2), quiet 1.2 s (2.8). long-runs: 3 h a look on c77821bca until

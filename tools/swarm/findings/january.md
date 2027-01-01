@@ -214,3 +214,6 @@ GIMP's splash (mc, construct): both ordered from the xp session for group 19.
   picture) and `look_gone` (xp, startup.rs, `kind:group` at every client that goes).
 - construct: when a look does not answer a give key within 2 s (seen once in 80 rounds under load), the notice shows the raw text "socket: Resource temporarily unavailable (os error 11)".
   Words of a person instead, and say when the window did move after all.
+- tiling, xp (read in the code 01-01, not replayed): a late window takes the keyboard on an empty desktop, also from a person who types there without noticing that no window has the keys
+  (`lifecycle.rs` `comes`: aside only with `in_use`). Paul lost a book that way in mc: the first space pressed the default button of the program that came. mc hears the keys of its pages and is
+  repaired alone (swarm/mc-6); tiling and xp do not hear them. Plan: the core tells in `surface.created` when a key with a text last reached nobody (beside `pressed_ms`), the kit judges for all.
