@@ -201,3 +201,4 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
   `findings/january.md`.
 - 19:40: install tried rpm-ostree in a bootc image of Fedora 44 (qemu): a newer file over the old one is refused; `rpm-ostree install --uninstall=chora ./NEW.rpm` works. Docs follow. Not tried: secureblue itself, SELinux on, the first install with downloads. install has ended.
 - 20:05: THE FULL ROUND on hold/g30 (9cac437ac): 94 steps, none red, five tours, cost per frame as before (76 to 82 ms in the software renderer, old and new). GROUP 32 = 4d9a6f414 (hold/g32): docs of the installation and the one line of the construct. Drafts are closed (20:00).
+- 20:36: dev = 4d9a6f414 (GROUP 32: 25 CI checks, 20 local steps). Next the package and the films from it.
