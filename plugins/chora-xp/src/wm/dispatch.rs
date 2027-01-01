@@ -236,7 +236,7 @@ impl Wm {
         self.check_launches();
         self.watch_desktop();
         let mut commands = self.watch_panel();
-        self.ask_the_host_again(Instant::now());
+        commands.extend(self.ask_the_host_again(Instant::now()));
         commands.extend(self.keys_without_the_host(Instant::now()));
         if let Some(look) = self.look_ended.clone() {
             commands.extend(self.look_gone(&look));
