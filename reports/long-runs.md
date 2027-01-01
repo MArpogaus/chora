@@ -98,3 +98,18 @@ none red, no refused drawing. For 1000 acts: tiling +49 kB (error 8), notices +3
   The recordings of the morning found no leak in the core. mc runs again with both repairs.
 - mc again with both repairs (9f90837cf), same seed, 35 minutes: 104 rounds, 6240 acts, none red. The core +89 kB (932), mc +59 kB (14).
   **All four looks are through; the code is frozen at 9f90837cf but for repairs.**
+
+**Three hours in one piece, each look, 01-01** (c77821bc, 1920x1200, one look at a time, measured by the session long-runs): 2328 rounds,
+139,680 acts. No crash, no lost key, no window without a place, no refused drawing.
+
+| Look (seed) | Rounds | Acts | Red | Memory of the look, first and last tenth | Small blocks of the core |
+|---|---|---|---|---|---|
+| construct (5081) | 519 | 31,140 | 1 | 12.9, 14.9 MB | 65.5, 68.8 MB |
+| mc (5082) | 572 | 34,320 | 0 | 13.1, 13.4 MB | 56.5, 59.4 MB |
+| tiling (5083) | 629 | 37,740 | 0 | 9.8, 10.1 MB | 50.5, 51.3 MB |
+| xp (5084) | 608 | 36,480 | 0 | 18.7, 33.2 MB | 51.4, 53.0 MB |
+
+- The red one: in the dark theme the words of the top bar of the construct have 4.92:1 over the bright sky of a face (wanted 5:1). It stays so; the
+  ground of the bar follows no picture behind it (`doors.rs`, `strong: false`). A question of looks, January.
+- xp took 12 MB in one step after 80 minutes and kept them for the last 100: not a growth, the act is not found.
+- The notices in xp grow by 44 kB for 1000 acts and do not level: 1.3 MB in three hours. Being looked into.

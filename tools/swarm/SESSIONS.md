@@ -192,3 +192,5 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
   d725644ea; 3 of 16 before, 0 of 48 after). Outputs reports the last walks by 18:00.
 - 14:36: dev = 9cac437ac (GROUP 30: 25 CI checks, all local steps).
 - 14:50: outputs has ended (report in `findings/january.md`); everything of it is taken, a question (11) or January. Still out: long-runs, about 18:15.
+- 18:35: long-runs: three hours each, 139,680 acts, one red (bar of the construct). It looks for the step of xp and the notices of xp until 23:00. The machine restarted
+  at 18:27. All drafts are in: the one full round runs on hold/g30 = dev (`/tmp/xr/g30full.sh`). faults and install replay on 9cac437ac, reports 01-02 08:00.
