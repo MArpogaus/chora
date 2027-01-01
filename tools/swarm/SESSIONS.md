@@ -76,6 +76,10 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - 19:40: GROUP 21 = d68ae4c43 on the session branch and hold/g21, six commits on 306167710: outputs-7 (2), tiling-7 (2), xp-8 (2: a menu opened after a start stays, 30 of 30
   against 0 of 30; LATE is 1 s, 240 of 240 live; 3 s stay after a picture that the person waited for). Conflict in xp's wm/tests_moved.rs: both tests stand. CI and the round
   (/tmp/xr/g21a.sh, then g21round.sh) run. xp and tiling rest. Then the SHA goes to programs-flat (A, B, Vera, Rolf), long-runs, clients.
+- 01-01 05:45: scale: cases 1 to 4 and 11 hold; Vera at 1366x768 "Extra large": mc yes, tiling not yet: a window hidden by its own "-" leaves no sign on the short bar. Found besides: a click on
+  "1 hidden" goes to the next layout, its tooltip promises the window. Draft of mine `repair/g25-hidden.patch` (method `restore_minimized`, layout.sh short|click), to apply in wt/fix when the films
+  are through; then measure the short bar at 1366x768 in Fedora (en, de, battery, tray). The films started again 05:32 after a restart of the container. Tiling: 33 stills looked at, one red: the list
+  after the click on Apps took over 1.2 s to open, three letters typed at once were lost; measure with a cold disk.
 - 01-01 05:28: mc: Paul says YES, and lost work on the way (typed on the Overview, the late program took the space). Draft swarm/mc-6 allowed, in mc alone = group 25.
   Films of all looks running since 05:27 (target/take-24, `/tmp/xr/films24.sh`, stills with `sheet24.py`).
 - 01-01 05:30: GROUP 24 is on dev (305d43a5c); the clippy ratchet costs 21 s in CI. `to_dev.sh` refused it once for 6 lines that a formatter had changed; read, then pushed.

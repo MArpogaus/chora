@@ -1,0 +1,282 @@
+diff --git a/demo/tour/chapters/tiling_windows.py b/demo/tour/chapters/tiling_windows.py
+index f9a3432b8..076ef29f0 100644
+--- a/demo/tour/chapters/tiling_windows.py
++++ b/demo/tour/chapters/tiling_windows.py
+@@ -154,6 +154,9 @@ def run(t, S, L):
+     there_and_back("Super+Ctrl+m", "Super+Ctrl+m", "the window takes the whole height", "t13")
+     key("Super+n", "puts the window away", "The window goes, the others share the screen", scene="t13", expect=Expect(verify=window_is("three", minimized=True, shown=False)))
+     key("Super+Ctrl+n", "brings it back", "The window is a tile again", scene="t13", expect=Expect(verify=window_is("three", minimized=False, shown=True)))
++    key("Super+n", "puts it away once more", "The bar says 1 hidden", scene="t13", still="02-34b-hidden", expect=Expect(verify=window_is("three", minimized=True, shown=False)))
++    act("look", "A click on 1 hidden in the bar", "The window is a tile again and has the keyboard", lambda: t.call("tiling", "restore_minimized", {}), scene="t13",
++        expect=Expect(verify=both(window_is("three", minimized=False, shown=True), in_front("three"))))
+     key("Super+t", "keeps the window on top", "The window stays above the others", scene="t13", expect=Diff(delta=lambda before, after: on_top("three")(after)))
+     key("Super+t", "and no longer", "It is a tile as the others", scene="t13", expect=Expect(verify=window_is("three", shown=True)))
+
+diff --git a/docs/configuration.md b/docs/configuration.md
+index 86a49d23c..36a6abf66 100644
+--- a/docs/configuration.md
++++ b/docs/configuration.md
+@@ -577,6 +577,7 @@ later `settings.set` or `settings.reload` leaves it as it is.
+ |--------|------------|------------------|
+ | `set_layout`, `get_layout` | see [API](api.md#plugin-methods) | the layout of the current tag |
+ | `next_layout` | none | `next_layout` of the bindings: the next layout of the current tag, and shows the layout chip |
++| `restore_minimized` | `output`, the current one by default | `restore_minimized` of the bindings: shows the window again that was minimized last |
+ | `show_keys` | none | `MOD+question`, `MOD+F1` and `MOD+slash`: shows the key list, or hides it |
+ | `show_settings` | `row`, none by default | `MOD+s` and `MOD+comma`: shows the settings of every view, or hides them; with a `row` (`look`, `sound`, `clock`, `motion`, `terminal` or `hears`) it shows them with that row chosen, as the volume word of the bar does |
+ | `show_helper` | none | as `MOD+a` (`run: chora-chat`) does: opens the chat with the helper and gives its field the keyboard; the helper word of the bar calls it, and the click that did so counts as the act of the person |
+@@ -2203,7 +2204,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
+   a wireless network or `Offline`, with the address in its tooltip), the
+   battery and the tray. In a large text size that has no room for all of
+   them it leaves out the month, which the tooltip of the clock has, the
+-  layout and the network. In a session with a German locale
++  network and the layout; how many windows are hidden it still says. In a session with a German locale
+   `waybar/words-de.json` gives its fixed words. Without the locale of the session on the
+   machine the clock has English words. The hidden module `custom/tags` runs `waybar/tags.sh`,
+   which asks `choractl call tiling get_tags` once and lets `jq` with
+@@ -2253,7 +2254,8 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
+   Every part of the panel is a door for the mouse. Left island: **Apps**
+   runs the launcher (`chora-tiling --launch fuzzel`), the numbers 1 to 9 view that
+   tag (`view_tag`), and the layout word, such as "Tile" or "Fair", goes to
+-  the next layout (`next_layout`); `waybar/layout.sh` turns the layout into
++  the next layout (`next_layout`), or, while it says "1 hidden", shows that
++  window again (`restore_minimized`); `waybar/layout.sh` turns the layout into
+   the word, in German with a German locale. Right island: **Keys**, which
+   shows the key list (the method `show_keys`), the gear, which opens the settings (the method `show_settings`), and the power icon, which opens the power
+   menu. Change the commands in `on-click` of `config.jsonc`.
+diff --git a/flavors/tiling/waybar/config.jsonc b/flavors/tiling/waybar/config.jsonc
+index 78304d690..fa449f192 100644
+--- a/flavors/tiling/waybar/config.jsonc
++++ b/flavors/tiling/waybar/config.jsonc
+@@ -133,7 +133,7 @@
+     "return-type": "json",
+     "interval": 30,
+     "signal": 1,
+-    "on-click": "choractl call tiling next_layout"
++    "on-click": "sh \"$CHORA_FLAVOR_DIR/waybar/layout.sh\" click"
+   },
+   "custom/helper": {
+     "exec": "sh \"$CHORA_FLAVOR_DIR/waybar/helper.sh\"",
+diff --git a/flavors/tiling/waybar/layout.sh b/flavors/tiling/waybar/layout.sh
+index 8bd677509..ebb8f3fd7 100755
+--- a/flavors/tiling/waybar/layout.sh
++++ b/flavors/tiling/waybar/layout.sh
+@@ -6,7 +6,9 @@
+ # hidden, so that nobody takes them for closed. The tooltip names the key
+ # that goes to the next layout, or the one that shows a hidden window
+ # again. German with a German locale. jq is needed.
+-# Usage: sh layout.sh
++# `short` prints only how many are hidden, and nothing when none is, for a
++# bar without the room. `click` does what the tooltip says.
++# Usage: sh layout.sh [short|click]
+ case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in
+ de*)
+     tip="Nächste Anordnung"
+@@ -24,6 +26,12 @@ state=$(choractl call tiling get_layout "$output" 2>/dev/null)
+ layout=$(printf '%s' "$state" | jq -r '.layout // empty' 2>/dev/null)
+ key=$(printf '%s' "$state" | jq -r '.keys.next_layout // empty' 2>/dev/null)
+ minimized=$(printf '%s' "$state" | jq -r '.minimized // 0' 2>/dev/null)
++if [ "${1:-}" = click ]; then
++    if [ "${minimized:-0}" -gt 0 ]; then
++        exec choractl call tiling restore_minimized "$output"
++    fi
++    exec choractl call tiling next_layout
++fi
+ case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in
+ de*)
+     case $layout in
+@@ -60,8 +68,9 @@ de*)
+     esac
+     ;;
+ esac
++[ "${1:-}" = short ] && word=""
+ if [ "${minimized:-0}" -gt 0 ]; then
+-    word="$word · $minimized $hidden"
++    word="$word${word:+ · }$minimized $hidden"
+     tip=$tip_hidden
+     key=$(printf '%s' "$state" | jq -r '.keys.restore_minimized // empty' 2>/dev/null)
+ fi
+diff --git a/flavors/tiling/waybar/waybar.sh b/flavors/tiling/waybar/waybar.sh
+index 366e1db55..b7a870f97 100755
+--- a/flavors/tiling/waybar/waybar.sh
++++ b/flavors/tiling/waybar/waybar.sh
+@@ -38,8 +38,8 @@
+ # The bar and its text are as large as appearance.text_size of the system
+ # settings says. Where the doors would not fit beside each other on the
+ # narrowest output of tiling, also one that comes later, the bar is short: it
+-# leaves out the month, which the tooltip of the clock has, the layout and the
+-# network, and takes the largest size that fits then (bar_form). The whole bar
++# leaves out the month, which the tooltip of the clock has, the network and the
++# layout, of which it says only how many windows are hidden, and takes the largest size that fits then (bar_form). The whole bar
+ # needs 1280 pixels at 100 percent, and 1400 in German; the short one 955, and
+ # 1010 with a battery. The height and each length of the style are times the
+ # percent, the hairlines stay, and the icons come from their large files
+@@ -122,7 +122,8 @@ size_config() {
+     *whole) echo "$height" ;;
+     *) jq -n --argjson height "$height" --argjson clock "$(clock_config)" \
+         '$height + {
+-            "modules-left": (["custom/apps", "custom/looks", "custom/sep1", "custom/tags"] + [range(1; 10) | "custom/tag\(.)"]),
++            "modules-left": (["custom/apps", "custom/looks", "custom/sep1", "custom/tags"] + [range(1; 10) | "custom/tag\(.)"] + ["custom/layout"]),
++            "custom/layout": {exec: "sh \"$CHORA_FLAVOR_DIR/waybar/layout.sh\" short"},
+             "modules-right": ["custom/helper", "custom/volume", "battery", "tray", "custom/sep3", "custom/keys", "custom/settings", "custom/power"],
+             clock: {format: (if $clock == {} then "{:L%a %d %H:%M}" else "{0:L%a %d} {0:%I:%M %p}" end)}
+         }' ;;
+@@ -163,7 +164,7 @@ prepare() {
+     # shellcheck disable=SC2174
+     mkdir -p -m 700 "$style" "$style/icons"
+     sized_style "${form% *}" <"$dir/style.css" >"$style/style.css"
+-    case $form in *short) echo '#clock { min-width: 0; }' >>"$style/style.css" ;; esac
++    case $form in *short) echo '#clock, #custom-layout { min-width: 0; }' >>"$style/style.css" ;; esac
+     from=$dir
+     own=${XDG_CONFIG_HOME:-$HOME/.config}/chora/tiling
+     made=$pids/theme
+diff --git a/plugins/chora-tiling/src/main.rs b/plugins/chora-tiling/src/main.rs
+index 6ab89ce3d..4afb0a3a1 100644
+--- a/plugins/chora-tiling/src/main.rs
++++ b/plugins/chora-tiling/src/main.rs
+@@ -1236,7 +1236,7 @@ impl Tiling {
+                 self.hide_sheets().map_err(RpcError::rejected)?;
+                 false
+             }
+-            "set_layout" | "next_layout" => {
++            "set_layout" | "next_layout" | "restore_minimized" => {
+                 self.change_layout(method, params)?;
+                 false
+             }
+@@ -1354,12 +1354,18 @@ impl Tiling {
+         }
+     }
+
+-    /// `set_layout` and `next_layout`.
++    /// `set_layout`, `next_layout` and `restore_minimized`.
+     fn change_layout(&mut self, method: &str, params: Value) -> Result<(), RpcError> {
+         if method == "next_layout" {
+             self.wm.act(&Own::NextLayout);
+             return Ok(());
+         }
++        if method == "restore_minimized" {
++            self.wm
++                .press_output(params["output"].as_str().unwrap_or_default());
++            self.wm.act(&Own::RestoreMinimized);
++            return Ok(());
++        }
+         let change: SetLayout = runtime::params(params)?;
+         if let Some(layout) = change.layout {
+             self.wm.set_layout(layout);
+@@ -1795,6 +1801,29 @@ mod tests {
+         assert_eq!(next["layout"], "tile_left");
+     }
+
++    #[test]
++    fn the_method_restore_minimized_shows_the_hidden_window_of_its_output() {
++        let (mut tiling, _) = on_fake_core("restore");
++        for (name, x) in [("X", 0), ("Y", 400)] {
++            let area = [x, 0, 400, 300];
++            tiling.wm.set_output(name, area, area);
++            tiling.wm.press_output(name);
++            tiling.wm.add_window(&format!("on {name}"));
++            tiling.wm.act(&Own::Minimize);
++        }
++        let hidden = |tiling: &mut Tiling, output: &str| {
++            let info = tiling.run("get_layout", json!({"output": output}));
++            info.unwrap()["minimized"].as_u64()
++        };
++        let output = json!({"output": "X"});
++        tiling.run("restore_minimized", output.clone()).unwrap();
++        assert_eq!(tiling.wm.focused(), Some("on X"));
++        assert_eq!(hidden(&mut tiling, "X"), Some(0));
++        assert_eq!(hidden(&mut tiling, "Y"), Some(1));
++        let info = tiling.run("restore_minimized", output).unwrap();
++        assert_eq!(info["layout"], "tile", "none is hidden: nothing changes");
++    }
++
+     #[test]
+     fn a_tiling_window_wobbles_with_the_opt_in() {
+         let (mut tiling, methods) = on_fake_core_with("wobble", &WOBBLY);
+@@ -3705,13 +3734,15 @@ while [ -d "$(dirname "$0")" ]; do sleep 0.1; done"#;
+         if !has_jq() {
+             return;
+         }
+-        let said_with = |layout: &str, minimized: u32, lang: &str| {
++        let asked = |arg: &[&str], layout: &str, minimized: u32, lang: &str| {
+             let keys = r#""keys": {"next_layout": "Super+L", "restore_minimized": null}"#;
+             let state = format!(r#""layout": "{layout}", "minimized": {minimized}, {keys}"#);
+-            let fake = format!("echo '{{{state}}}'");
++            let fake = format!("[ $3 = get_layout ] && echo '{{{state}}}' || echo $3 $4");
+             let bin = bin("layout", true, &[("choractl", &fake)]);
+-            said(&printed(&run(&bin, "layout.sh", &[], lang)))
++            printed(&run(&bin, "layout.sh", arg, lang))
+         };
++        let said_with =
++            |layout: &str, minimized, lang: &str| said(&asked(&[], layout, minimized, lang));
+         let said = |layout: &str, lang: &str| said_with(layout, 0, lang);
+         let [word, tip] = said_with("tile", 1, "C");
+         assert_eq!(word, "Tile · 1 hidden");
+@@ -3722,6 +3753,11 @@ while [ -d "$(dirname "$0")" ]; do sleep 0.1; done"#;
+         assert_eq!(tip, "Next layout (Super+L)");
+         assert_eq!(said("tile", "de_DE.UTF-8")[0], "Kacheln");
+         assert_eq!(said("nonsense", "C")[0], "");
++        let short = |minimized| said(&asked(&["short"], "tile", minimized, "C"))[0].clone();
++        assert_eq!([short(0), short(2)], ["", "2 hidden"]);
++        let click = |minimized| asked(&["click"], "tile", minimized, "C");
++        assert_eq!(click(0).trim(), "next_layout");
++        assert_eq!(click(1).trim(), r#"restore_minimized {"output":""}"#);
+     }
+
+     /// The stand-in of choractl: tiling has the outputs in the file
+@@ -3889,10 +3925,11 @@ esac"#;
+         );
+     }
+
+-    /// The short bar has every module of the whole one but these; without
+-    /// the hidden `custom/tags` its tags would have no numbers.
++    /// The short bar has every module of the whole one but these, and of the
++    /// layout only how many windows are hidden; without the hidden
++    /// `custom/tags` its tags would have no numbers.
+     #[test]
+-    fn the_short_bar_leaves_out_only_the_layout_and_the_network() {
++    fn the_short_bar_leaves_out_only_the_network() {
+         if !has_jq() {
+             return;
+         }
+@@ -3904,9 +3941,11 @@ esac"#;
+             let line = whole.lines().find_map(|l| l.trim().strip_prefix(&start));
+             let line = line.expect(side).trim_end_matches(',');
+             let mut names: Vec<String> = serde_json::from_str(line).expect(line);
+-            names.retain(|n| !["custom/sep2", "custom/layout", "network"].contains(&n.as_str()));
++            names.retain(|n| !["custom/sep2", "network"].contains(&n.as_str()));
+             assert_eq!(short[side], serde_json::json!(names));
+         }
++        let layout = short["custom/layout"]["exec"].as_str();
++        assert!(layout.is_some_and(|exec| exec.ends_with("layout.sh\" short")));
+     }
+
+     /// What the panels that `waybar.sh` started one after the other read as
+diff --git a/plugins/chora-tiling/src/methods.rs b/plugins/chora-tiling/src/methods.rs
+index 6b68e762d..04b0f8da2 100644
+--- a/plugins/chora-tiling/src/methods.rs
++++ b/plugins/chora-tiling/src/methods.rs
+@@ -152,6 +152,12 @@ pub(super) fn layout_methods() -> Vec<ExportMethod> {
+             json!({}),
+             &[],
+         ),
++        runtime::method(
++            "restore_minimized",
++            "Shows the window again that was minimized last, as the binding does; nothing when none is.",
++            json!({"output": field("string", "The output; the current one by default.")}),
++            &[],
++        ),
+         runtime::method(
+             "get_layout",
+             "Answers the layout of the current tag.",
+diff --git a/plugins/chora-tiling/src/methods/tests.rs b/plugins/chora-tiling/src/methods/tests.rs
+index 53e928f6e..37d07e770 100644
+--- a/plugins/chora-tiling/src/methods/tests.rs
++++ b/plugins/chora-tiling/src/methods/tests.rs
+@@ -80,6 +80,7 @@ fn the_exported_methods_are_named_once_each() {
+             "show_helper",
+             "hide_keys",
+             "next_layout",
++            "restore_minimized",
+             "get_layout",
+             "get_tags",
+             "window.give",
