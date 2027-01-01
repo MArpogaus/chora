@@ -219,3 +219,7 @@ GIMP's splash (mc, construct): both ordered from the xp session for group 19.
   repaired alone (swarm/mc-6); tiling and xp do not hear them. Plan: the core tells in `surface.created` when a key with a text last reached nobody (beside `pressed_ms`), the kit judges for all.
 - tiling, "Extra large": the target of chora's dots and cross reaches over the upper third of the program's own minimize and maximize buttons (1366x768, GTK header bar, 2 of 2). At 100 % they are clear.
 - Construct, a face: Super+T with a terminal that needs more than 1 s takes the keyboard, as xp hears nothing of that start (outputs, 01-01; foot is faster).
+- **A start picture that stands 1 s or longer** (outputs, 01-01, live on c77821bca, all four looks): shown 0.88 s is right everywhere; shown 1.2 s and 3 s, who types after the picture loses the
+  keyboard to the window in tiling, xp and mc (xp and mc at 1.2 s also who types before it). A rule in the kit alone is refuted: "picture, words elsewhere, window" and "viewer closed, command typed in
+  the shell, window" are the same input to `Starts`, and the second must get the keyboard (seen live in tiling with the prototype: it did not). Design: `surface.destroyed` says whether a press went
+  to that surface while it lived; a window that went without one was a picture, however long it stood. A close by the look's own key or title bar counts as a press. Belongs with the word on text keys above.
