@@ -482,3 +482,33 @@ fn the_first_output_back_brings_the_windows_of_nobody() {
     let has = ["s1", "s2", "s3"].map(|id| look.book.has(id));
     assert_eq!(has, [true, false, true]);
 }
+
+/// A look that forgot its windows only after it had let all of them go
+/// touched the next one, which was no longer its own: the core refused that,
+/// and the frame stayed.
+#[test]
+fn a_released_window_is_forgotten_before_the_next_one_goes() {
+    let core = FakeCore::start();
+    let mut look = Look::new(&core, true);
+    look.book.set_output("DP-1");
+    for id in ["s1", "s2"] {
+        surface(&core.model(), id);
+        look.hear(&created(id, None));
+    }
+    look.heard.clear();
+    look.hear(&Event::OutputRemoved {
+        name: "DP-1".into(),
+    });
+    let steps = ["s1", "s2"].map(|id| {
+        let free = Command::Remove {
+            id: id.into(),
+            to: None,
+        };
+        let forget = Change::Forget {
+            id: id.into(),
+            why: Why::Released,
+        };
+        [Change::Apply(vec![free]), forget]
+    });
+    assert_eq!(look.heard, steps.concat());
+}

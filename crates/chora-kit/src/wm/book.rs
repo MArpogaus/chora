@@ -525,25 +525,24 @@ impl Book {
         vec![Change::Forget { id: id.into(), why }]
     }
 
-    /// An output went; the last one of `--output` lets every window go.
+    /// An output went; the last one of `--output` lets every window go, one
+    /// after the other: the look forgets each while the next ones are still
+    /// its own, as when they close.
     fn output_removed(&mut self, name: &str) -> Vec<Change> {
         self.outputs.retain(|o| o != name);
-        if !self.released() || self.windows.is_empty() {
+        if !self.released() {
             return Vec::new();
         }
         let ids: Vec<String> = self.windows.keys().cloned().collect();
-        let mut changes = vec![Change::Apply(
-            ids.iter()
-                .map(|id| Command::Remove {
-                    id: id.clone(),
-                    to: None,
-                })
-                .collect(),
-        )];
-        for id in ids {
-            changes.extend(self.leave(&id, Why::Released));
-        }
-        changes
+        let gone = ids.into_iter().flat_map(|id| {
+            let free = Command::Remove {
+                id: id.clone(),
+                to: None,
+            };
+            let forget = self.leave(&id, Why::Released);
+            std::iter::once(Change::Apply(vec![free])).chain(forget)
+        });
+        gone.collect()
     }
 
     /// Whether a node is the root of the look, an own window or the group

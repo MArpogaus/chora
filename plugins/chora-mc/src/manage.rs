@@ -119,8 +119,12 @@ impl Mc {
     }
 
     /// Shows the numbers of the order now: in each head, in the running
-    /// head and in the overview, all in one go.
+    /// head and in the overview, all in one go. Without a screen nothing
+    /// shows, and the next build writes them.
     pub fn renumber(&mut self) -> Result<(), ClientError> {
+        if self.output.is_none() {
+            return Ok(());
+        }
         if let Some(panel) = self.overview_panel()
             && let Err(err) = self.replace_panel(OVERVIEW, &panel, false)
         {

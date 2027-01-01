@@ -590,7 +590,10 @@ mod tests {
         let mut asks = |certain| {
             xp.book = chora_kit::wm::Book::new(NAME, certain);
             xp.focused = None;
-            matches!(xp.desktop_keys(), Command::FocusNode { node: Some(_) })
+            let asks = matches!(xp.desktop_keys(), Command::FocusNode { node: Some(_) });
+            let says = xp.state().unwrap()["focus"]["holder"] == NAME;
+            assert_eq!(asks, says);
+            asks
         };
         assert!(asks(false), "the desktop has it on a screen");
         assert!(!asks(true));

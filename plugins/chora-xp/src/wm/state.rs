@@ -64,6 +64,7 @@ impl Wm {
                 || (!self.node_away()
                     && !self.focus_away()
                     && !self.cube_off()
+                    && !self.book.released()
                     && !self.joined()) =>
             {
                 Focus {
