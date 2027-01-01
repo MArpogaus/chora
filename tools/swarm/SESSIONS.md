@@ -195,4 +195,5 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - 18:35: long-runs: three hours each, 139,680 acts, one red (bar of the construct). It looks for the step of xp and the notices of xp until 23:00. The machine restarted
   at 18:27. All drafts are in: the one full round runs on hold/g30 = dev (`/tmp/xr/g30full.sh`). faults and install replay on 9cac437ac, reports 01-02 08:00.
 - 18:50: long-runs has ended: both points of xp are levels, no leak (reports/long-runs.md). Out: faults, install (01-02 08:00), the full round.
-- 19:05: install has reported: nothing keeps a person out. GROUP 31 = docs only (hold/g31). It may still try rpm-ostree, 90 minutes at most.
+- 18:53: install has reported: nothing keeps a person out. GROUP 31 = docs only (hold/g31). It may still try rpm-ostree, 90 minutes at most.
+- 18:56: faults: two findings, both only with two looks side by side: mc restarted gives its windows away (old); the resting room of the construct stays over the screen of mc (new since c77821bc). Patches by message until 20:30, else January.
