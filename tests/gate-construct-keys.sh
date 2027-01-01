@@ -125,19 +125,19 @@ until_ok 'test "$(camera_x)" != "$x0"' || fail "d after Alt+Escape does not walk
 ok "after Alt+Escape, Super+F1 shows the help, Escape hides it and d walks; the terminal took none of them"
 
 key Return
-sleep 0.1
+until_ok 'test "$(focused id:construct-look)" != True' || fail "Return starts no flight into the pane"
 echo '[{"pointer_move": {"position": [640, 400]}}, {"key": {"key": "Super_L", "state": "pressed"}}, {"button": {"state": "pressed", "hold": true}}]' | ctl inject >/dev/null || fail "inject the Super press during the flight"
 until_ok 'test "$(focused id:construct-look)" = True' || fail "a Super press during the flight into the pane gave the walk no keyboard"
-grabs_free=$(mcp_py <<'PYEND'
+grabs() { mcp_py <<'PYEND'
 import sys
 from gate_mcp import Mcp
 mcp = Mcp(stderr=sys.stderr)
 result = mcp.call("subscribe_events", {"keys": ["Alt+Escape", "Super+q"]})
 print("free" if not result.get("isError") else "held: " + str(result["content"]))
 PYEND
-)
+}
+until_ok 'test "$(grabs)" = free' 8 || fail "a Super press that ended the flight into a pane left keys grabbed: $(grabs)"
 echo '[{"button": {"state": "released"}}, {"key": {"key": "Super_L", "state": "released"}}]' | ctl inject >/dev/null || fail "inject the release"
-[ "$grabs_free" = free ] || fail "a Super press that ended the flight into a pane left keys grabbed: $grabs_free"
 ok "a Super press during the flight into a pane ended it, and Alt+Escape and Super+t are free in walk mode"
 
 key Super+space
