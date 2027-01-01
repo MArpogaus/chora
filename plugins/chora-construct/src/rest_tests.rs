@@ -213,6 +213,32 @@ fn a_screen_of_another_look_stays_with_that_look() {
     assert!(has(&core.model(), ROOM), "xp went");
 }
 
+/// The construct started again while the `xp` of its cube was on the screens,
+/// and the second screen stayed black: nothing told that `xp` went back to
+/// the faces.
+#[test]
+fn a_screen_that_a_look_gives_back_has_its_room() {
+    let (mut construct, core, _, _) = started("rest-back", true);
+    let face = Some(NAME);
+    (core.model().lock().unwrap().scene).set_output_owner("VIRTUAL-1", face);
+    core.respond(|method, _| (method == "output.add").then(|| json!(screen("VIRTUAL-1", 9000))));
+    construct.settings.value.cube_manager = "sleep 1".into();
+    construct.open_cube(1, true).unwrap();
+    let manager = construct.face_manager();
+    construct.clients.insert(manager.clone());
+    claims(&core, &manager);
+    construct.sync_rests().unwrap();
+    let look = |construct: &mut Construct| {
+        construct.rests.looks = construct.rests.looks.map(|_| std::time::Instant::now());
+        construct.after_event().unwrap();
+    };
+    look(&mut construct);
+    assert!(!has(&core.model(), ROOM), "the screen is taken");
+    gives_its_claim_up(&core, &manager);
+    look(&mut construct);
+    assert!(has(&core.model(), ROOM), "the room is back");
+}
+
 /// A window manager leaves its screen free as it goes: with its claim,
 /// which the core keeps for a while, with a claim that it gave up before,
 /// and a known look also with one that came while another one had the

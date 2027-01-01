@@ -118,6 +118,9 @@ impl Construct {
         self.regrab()?;
         self.sync_rests()?;
         self.reopen_left_cube(stood)?;
+        if self.manager_is_on_a_screen() {
+            self.sync_rests()?;
+        }
         if let Some(host) = (self.cube.as_mut()).filter(|_| before.flown.is_none()) {
             host.owes_keys = true;
             self.walk_had_keys = true;
