@@ -277,6 +277,7 @@ mod tests {
             border: 2,
             mark,
             room: None,
+            titled: false,
         }
     }
 

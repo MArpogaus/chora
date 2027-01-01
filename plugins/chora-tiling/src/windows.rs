@@ -56,6 +56,7 @@ impl Tiling {
         let size = nodes
             .first()
             .and_then(|n| serde_json::from_value(n["surface"]["size"].clone()).ok());
+        let titled = (nodes.iter()).any(|node| node["surface"]["decoration"] == "client");
         if ignored {
             return self.pass_on_reserved(surface).map(|()| false);
         }
@@ -81,6 +82,7 @@ impl Tiling {
             Ok(()) => {
                 self.groups.insert(surface.into());
                 self.wm.add_window(surface);
+                self.wm.set_titled(surface, titled);
                 if let Some(size) = size {
                     self.wm.set_size(surface, size);
                 }

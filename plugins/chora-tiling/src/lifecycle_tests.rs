@@ -65,6 +65,34 @@ pub(crate) fn open_with(core: &FakeCore, tiling: &mut Tiling, id: &str, facts: &
         .unwrap();
 }
 
+/// Who draws the title bar is in the node of a window that tiling takes, and
+/// a program can change it later.
+#[test]
+fn a_window_knows_whether_its_program_draws_a_title_bar() {
+    let core = FakeCore::start();
+    let mut tiling = on_kit_core(&core, "titled");
+    let titled = |tiling: &Tiling| tiling.wm.arrange()[0].titled;
+    let info = SurfaceInfo {
+        decoration: Some(chora_scene::Decoration::Client),
+        ..SurfaceInfo::default()
+    };
+    (core.model().lock().unwrap().scene).add_surface("s1", info);
+    let created = json!({"event": "surface.created",
+        "surface": "s1", "app_id": "probe", "title": null});
+    tiling
+        .handle(serde_json::from_value(created).unwrap())
+        .unwrap();
+    assert!(titled(&tiling));
+    for (by, own) in [("server", false), ("client", true)] {
+        let changed = json!({"event": "surface.changed", "surface": "s1",
+            "app_id": "probe", "title": null, "size": [300, 200], "decoration": by});
+        tiling
+            .handle(serde_json::from_value(changed).unwrap())
+            .unwrap();
+        assert_eq!(titled(&tiling), own, "{by}");
+    }
+}
+
 /// A program activates its window on its own while the person types in
 /// another one: the keyboard stays. A window that they asked for, as with
 /// a start of a program that runs already, gets it.

@@ -20,6 +20,7 @@ fn placed(mark: Mark) -> Placement {
         border: 2,
         mark,
         room: None,
+        titled: false,
     }
 }
 
@@ -124,6 +125,31 @@ fn a_tile_without_a_border_has_the_button_inside_its_corner_ti_64() {
     let at = props.transform.as_ref().expect("a place").translation_2d();
     assert_eq!(at, (300.0 - 20.0 - 16.0, 8.0));
     assert_eq!(props.visible, Some(true));
+}
+
+/// In the largest text size the button lay on the program's own, which makes
+/// the window small again: a click there closed it.
+#[test]
+fn the_button_stays_off_the_buttons_of_a_program() {
+    let look = Look { zoom: 1.5, ..LOOK };
+    let mut tile = placed(Mark::Focus);
+    tile.titled = true;
+    let update = updates(None, &tile, &look, false);
+    let Command::Update { props, .. } = &update[0] else {
+        panic!("{update:?}")
+    };
+    let own = chora_kit::zoom::at([300.0 - 20.0 - 16.0, -10.0], 1.0);
+    assert_eq!(props.transform, Some(own), "its own size over a title bar");
+
+    let mut large = tile.clone();
+    (large.border, large.radius, large.states.maximized) = (0, 0, true);
+    let shown = |p: &Placement| visible(&updates(Some(&tile), p, &look, false));
+    assert_eq!(shown(&large), Some(false), "none in a maximized window");
+    assert_eq!(visible(&resize(&large, &look)), Some(false));
+    large.titled = false;
+    assert_eq!(shown(&large), Some(true), "a terminal has no other");
+    (large.titled, large.states.fullscreen) = (true, true);
+    assert_eq!(shown(&large), Some(true), "nor a program in fullscreen");
 }
 
 #[test]

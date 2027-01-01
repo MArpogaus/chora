@@ -1072,18 +1072,8 @@ impl Tiling {
         }
         match event {
             event if Book::hears(&event) => return self.lifecycle(&event),
-            Event::SurfaceChanged {
-                surface,
-                size: Some(size),
-                parent,
-                fixed,
-                ..
-            } => {
-                let moves = self.sized(&surface, size, parent.as_deref(), fixed);
-                if !moves && !self.held.contains_key(&surface) {
-                    return Ok(());
-                }
-            }
+            Event::SurfaceChanged { .. } if !self.told(&event) => return Ok(()),
+            Event::SurfaceChanged { .. } => {}
             Event::InputKey {
                 binding,
                 state: PressState::Pressed,
@@ -3240,6 +3230,7 @@ mod tests {
             border: 0,
             mark: Mark::Line,
             room: None,
+            titled: false,
         };
         assert!(
             changes(None, &placed, &Dress::default())
@@ -3268,6 +3259,7 @@ mod tests {
             border: 0,
             mark: Mark::Line,
             room: None,
+            titled: false,
         };
         let commands = changes(None, &hidden, &Dress::default());
         assert!(matches!(
@@ -3298,6 +3290,7 @@ mod tests {
             border: 2,
             mark: Mark::Focus,
             room: None,
+            titled: false,
         };
         let line = Placement {
             mark: Mark::Line,

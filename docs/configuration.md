@@ -504,7 +504,9 @@ the edge. A click of the left button closes the window; under the pointer
 the cross turns `urgent`. It fades in with the focus, shows on no other
 window. In fullscreen it sits inside the top right corner of the screen, 8 px
 down, since half of it would be off the screen. On a window that floats the button and the grip lie wholly above the
-edge, off the buttons of the program. Without the room for that they do not show on a dialog, and stay on the edge of another window. It is the group `tx-ID` after `tc-ID`, with
+edge, off the buttons of the program. Without the room for that they do not show on a dialog, and stay on the edge of another window. A program that draws a title
+bar of its own keeps its buttons free: a maximized window of it shows neither the button nor the grip, and on its tile both keep their own size
+in a large text size. It is the group `tx-ID` after `tc-ID`, with
 the clear square `txd-ID` of 24 px that takes the click, the disc `txc-ID`
 and the two strokes `txa-ID` and `txb-ID` of the cross. `tests/gate-tiling-close.sh` and
 `tests/gate-tiling-close-full.sh` check it.

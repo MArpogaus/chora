@@ -4,7 +4,7 @@
 
 use crate::{NAME, Tiling, commands::GROUP, wm};
 use chora_kit::wm::{Book, Change, Created, Origin, Phase, Why};
-use chora_scene::{Event, ipc::ClientError};
+use chora_scene::{Decoration, Event, ipc::ClientError};
 
 use serde_json::Value;
 
@@ -91,17 +91,26 @@ impl Tiling {
         }
     }
 
-    /// Takes in the size, the parent and whether the size is `fixed`, as the
-    /// core tells them of a window.
-    /// True when a window that does not tile must move.
-    pub(crate) fn sized(
-        &mut self,
-        surface: &str,
-        size: [i32; 2],
-        parent: Option<&str>,
-        fixed: bool,
-    ) -> bool {
-        self.float_new(surface, parent, fixed) | self.wm.set_size(surface, size)
+    /// Takes in what the core tells anew of a window: its size, who draws
+    /// its title bar, its parent and whether its size is fixed. True when
+    /// the windows must be placed again.
+    pub(crate) fn told(&mut self, event: &Event) -> bool {
+        let Event::SurfaceChanged {
+            surface,
+            size: Some(size),
+            decoration,
+            parent,
+            fixed,
+            ..
+        } = event
+        else {
+            return false;
+        };
+        let titled = *decoration == Some(Decoration::Client);
+        self.float_new(surface, parent.as_deref(), *fixed)
+            | self.wm.set_size(surface, *size)
+            | self.wm.set_titled(surface, titled)
+            | self.held.contains_key(surface)
     }
 
     /// A window that gets its parent before it shows for the first time

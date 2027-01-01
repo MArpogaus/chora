@@ -98,6 +98,9 @@ pub struct Window {
     /// The size that a window which fills the screen has afterwards.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     free: Option<[i32; 2]>,
+    /// Its program draws a title bar of its own.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    titled: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -183,6 +186,8 @@ pub struct Placement {
     /// How far the top edge of a dialog, or of a floating window with room
     /// for its button above it, is below that of the work area; else none.
     pub room: Option<i32>,
+    /// The program draws a title bar of its own, with its buttons.
+    pub titled: bool,
 }
 
 /// The colour of the border of a window.
@@ -323,6 +328,7 @@ impl Wm {
             process: None,
             fresh: true,
             free: None,
+            titled: false,
         };
         match self.config.new_window {
             NewWindow::Master => self.windows.insert(0, window),
@@ -363,6 +369,13 @@ impl Wm {
     #[must_use]
     pub fn committed(&self, id: &str) -> Option<[i32; 2]> {
         self.window(id).and_then(|w| w.size)
+    }
+
+    /// Whether the program of a window draws a title bar of its own. True
+    /// when that is news.
+    pub fn set_titled(&mut self, id: &str, titled: bool) -> bool {
+        let window = self.window_mut(id).filter(|w| w.titled != titled);
+        window.map(|w| w.titled = titled).is_some()
     }
 
     /// Notes the size that a client chose. True when a window that does not
@@ -776,6 +789,7 @@ impl Wm {
                 border: 0,
                 mark: Mark::Line,
                 room: None,
+                titled: w.titled,
             })
             .collect();
         hidden
@@ -1407,6 +1421,7 @@ fn placement(window: &Window, at: [i32; 2], size: Option<[i32; 2]>, states: Stat
             Mark::Line
         },
         room: None,
+        titled: window.titled,
     }
 }
 

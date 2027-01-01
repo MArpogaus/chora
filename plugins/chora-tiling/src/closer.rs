@@ -3,6 +3,8 @@
 //! (ti-58: the mouse reaches everything that the keys do). It shows on the
 //! tile that has the focus and nowhere else, so that the desktop stays calm,
 //! and shows in fullscreen too, inside the corner of the screen (ti-64).
+//! A maximized window whose program draws a title bar of its own shows none:
+//! the button would lie on those of the program.
 //!
 //! The nodes of a window, in its group above the clip: the group `tx-ID`,
 //! which shows, hides and fades the button, and in it the clear square
@@ -138,11 +140,13 @@ pub fn headroom(zoom: f64) -> f64 {
 }
 
 /// Whether a placement shows the button: the window with the focus, placed,
-/// and a dialog only with room above it.
+/// a dialog only with room above it, and no window that fills the work area
+/// with a title bar of its own.
 fn shows(placement: &Placement, zoom: f64) -> bool {
     let room = placement.room.map(f64::from);
     let fits = room.is_none_or(|room| room >= headroom(zoom));
-    placement.at.is_some() && placement.mark == Mark::Focus && fits
+    let covers = placement.titled && fills(placement) && !placement.states.fullscreen;
+    placement.at.is_some() && placement.mark == Mark::Focus && fits && !covers
 }
 
 /// Whether a window fills its output or the work area, with no border and
@@ -258,8 +262,11 @@ fn cross(second: bool) -> Transform {
 /// over the top edge, or 8 px down in fullscreen, where the edge is the
 /// screen's. A large one grows into the window and stays in the gap above.
 /// With `room` it lies wholly above the edge: a dialog of GTK has its main
-/// button there, a password window the end of its text.
+/// button there, a password window the end of its text. Over a title bar of
+/// the program it keeps its own size, which ends above the buttons there.
 fn place(placement: &Placement, zoom: f64) -> Transform {
+    let over = placement.titled && placement.room.is_none() && !fills(placement);
+    let zoom = if over { 1.0 } else { zoom };
     let top = if placement.room.is_some() {
         -(SIZE + REACH) * zoom
     } else if fills(placement) {
@@ -320,7 +327,7 @@ pub fn updates(
         }];
     }
     let reshaped = sent.is_none_or(|s| {
-        let place = |p: &Placement| (p.frame, fills(p), p.room.is_some());
+        let place = |p: &Placement| (p.frame, fills(p), p.room.is_some(), p.titled);
         place(s) != place(placement)
     });
     if was && !reshaped {
