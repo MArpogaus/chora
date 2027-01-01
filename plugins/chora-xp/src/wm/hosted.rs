@@ -258,7 +258,9 @@ impl Wm {
         if event != cube::event(&left.client) {
             return Vec::new();
         }
-        let listed = cube::list(&mut self.rt.conn, &left.client).ok();
+        let listed = (self.listing())
+            .filter(|(client, _)| *client == left.client)
+            .map(|(_, listing)| listing);
         let front = listed.as_ref().map_or(0, |l| l.front);
         let faces: Option<Vec<String>> =
             listed.map(|l| l.faces.into_iter().map(|f| f.output).collect());
@@ -309,11 +311,17 @@ impl Wm {
     }
 
     /// Asks the host again that gave no answer, because it was busy as its
-    /// cube opened: without its faces xp would stay on them when it ends.
-    pub(super) fn ask_the_host_again(&mut self, now: Instant) {
-        if self.ask_again.take_if(|at| *at <= now).is_some() {
-            self.sync_cube_keys();
+    /// cube opened: without its faces xp would stay on them when it ends, or
+    /// on the screens when it is back.
+    pub(super) fn ask_the_host_again(&mut self, now: Instant) -> Vec<Command> {
+        if self.ask_again.take_if(|at| *at <= now).is_none() {
+            return Vec::new();
         }
+        if let Some(left) = &self.left {
+            return self.host_back(&cube::event(&left.client.clone()));
+        }
+        self.sync_cube_keys();
+        Vec::new()
     }
 
     /// The commands for the keyboard once the host stays away: the window
@@ -600,8 +608,11 @@ mod tests {
     /// The same, before its first window; a `busy` construct does not say
     /// which faces it has.
     fn on_faces_asked(tag: &str, busy: bool) -> Wm {
-        let core = construct_core(0, true);
-        let mut wm = super::super::tests::wm_on_kit_core(&core, tag);
+        on_faces_of(&construct_core(0, true), tag, busy)
+    }
+
+    fn on_faces_of(core: &chora_kit::testing::FakeCore, tag: &str, busy: bool) -> Wm {
+        let mut wm = super::super::tests::wm_on_kit_core(core, tag);
         wm.rt
             .set_outputs((1..=4).map(|i| format!("V-{i}")).collect());
         let _ = wm.leave_output("X", None);
@@ -625,10 +636,27 @@ mod tests {
     fn a_host_that_was_busy_is_asked_again() {
         let mut wm = on_faces_of_a_busy_host("host-busy");
         let now = std::time::Instant::now();
-        wm.ask_the_host_again(now);
+        let _ = wm.ask_the_host_again(now);
         assert!(wm.host.is_none(), "too early");
-        wm.ask_the_host_again(now + 2 * super::ASK_AGAIN);
+        let _ = wm.ask_the_host_again(now + 2 * super::ASK_AGAIN);
         assert_eq!(wm.host.map(|h| h.faces.len()), Some(4));
+    }
+
+    /// Walk of 1-1: the construct started again and was busy right then. xp
+    /// stayed on the screens with the windows of the faces, and the faces
+    /// stayed empty.
+    #[test]
+    fn a_host_that_is_back_and_busy_is_asked_again() {
+        let core = construct_core(0, true);
+        let mut wm = on_faces_of(&core, "host-back-busy", false);
+        let _ = wm.host_gone("construct");
+        assert_eq!(wm.screens.names(), ["X"]);
+        core.refuse_next("methods.call");
+        assert!(wm.host_back(&cube::event("construct")).is_empty(), "busy");
+        let later = std::time::Instant::now() + 2 * super::ASK_AGAIN;
+        let _ = wm.ask_the_host_again(later);
+        assert_eq!(wm.screens.names(), ["V-1", "V-2", "V-3", "V-4"]);
+        assert!(wm.host.is_some() && wm.left.is_none());
     }
 
     /// The construct was busy as its cube opened, and died later. xp stayed
