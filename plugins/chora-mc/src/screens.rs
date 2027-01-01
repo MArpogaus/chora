@@ -9,7 +9,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use chora_kit::wm::focus::Holder;
+use chora_kit::wm::focus::{Holder, held_by_another_look};
 use chora_scene::{
     Command, Node, OutputInfo, PropsUpdate, ROOT, claimant_at,
     ipc::{ClientError, RpcError},
@@ -691,8 +691,8 @@ impl Mc {
 
     /// After a restart each screen shows again what it showed `before`, and
     /// the page `keys` or the window `held` that had the keyboard has it, or
-    /// the page of the screen in use. A page whose program ended does not
-    /// start it again.
+    /// the page of the screen in use, unless another look has it. A page whose
+    /// program ended does not start it again.
     pub(crate) fn show_again(
         &mut self,
         before: &[Before],
@@ -745,6 +745,7 @@ impl Mc {
                 let node = keys.map(Into::into);
                 vec![self.focus.to(None), self.focus.to_node(node)]
             }
+            _ if held_by_another_look(&mut self.rt.conn, NAME)? => Vec::new(),
             _ => self.keyboard_back(),
         };
         self.apply(commands)?;

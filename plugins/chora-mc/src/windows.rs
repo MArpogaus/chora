@@ -16,6 +16,8 @@ pub(crate) enum Named {
     Is {
         app_id: Option<String>,
         token: Option<String>,
+        /// Whether the window takes the keyboard.
+        keys: bool,
     },
     /// The core says it: the surface lost its parent.
     Ask,
@@ -39,6 +41,7 @@ impl Mc {
         let named = Book::announced_app(event).map_or(Named::Ask, |app_id| Named::Is {
             app_id: app_id.map(str::to_owned),
             token,
+            keys: true,
         });
         let changes = self.book.apply(event);
         self.settle(changes, &named)
@@ -71,8 +74,9 @@ impl Mc {
                         (Origin::New { token: None } | Origin::Given, Named::Ask)
                         | (Origin::Kept, _) => None,
                     };
-                    let keys =
-                        origin != Origin::Given || self.focus.takes_given(NAME, |s| self.holds(s));
+                    let keys = !matches!(named, Named::Is { keys: false, .. })
+                        && (origin != Origin::Given
+                            || self.focus.takes_given(NAME, |s| self.holds(s)));
                     let next = match self.take(&id, named, token, keys) {
                         Ok(true) => self.book.confirm_keys(&id, keys),
                         Ok(false) => self.book.refused(&id),

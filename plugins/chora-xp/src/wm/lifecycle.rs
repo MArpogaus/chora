@@ -138,8 +138,12 @@ impl Wm {
     /// look holds it, as the giver keeps it on the output where the person
     /// is when it sends a window to xp on another output (D119,
     /// [`chora_kit::wm::focus::Focus::takes_given`]). Another node, as the
-    /// walk of the construct, holds it only for a moment.
+    /// walk of the construct, holds it only for a moment. No window that xp
+    /// takes again at its start does while the person is in another look.
     fn takes_keys(&self, origin: &Origin) -> bool {
+        if self.arrival == super::Arrival::Returns {
+            return false;
+        }
         *origin != Origin::Given || self.focus.takes_given(NAME, |s| self.index(s).is_some())
     }
 
@@ -533,6 +537,45 @@ mod tests {
         core.model().lock().unwrap().scene.reserve("s5", Some("mc"));
         let xp = wm_on_kit_core(&core, tag);
         (core, xp)
+    }
+
+    /// The person wrote in the construct on their first screen when xp on the
+    /// second one crashed: xp came back and gave the keyboard to a window of
+    /// its own, and the rest of their words went into it.
+    #[test]
+    fn a_restart_leaves_the_keyboard_with_another_look() {
+        for theirs in [false, true] {
+            let core = FakeCore::start().selecting();
+            left_by_the_old_binary(&core);
+            if theirs {
+                mapped(&core.model(), "letter");
+                let claim = Command::Create {
+                    id: "construct".into(),
+                    kind: NodeKind::Group,
+                    parent: ROOT.into(),
+                    props: PropsUpdate {
+                        claim: Some(Some([800.0, 0.0, 800.0, 600.0])),
+                        ..PropsUpdate::default()
+                    },
+                };
+                let attach = Command::Attach {
+                    surface: "letter".into(),
+                    parent: "construct".into(),
+                };
+                let focus = chora_kit::wm::focus::give("letter");
+                let commands = vec![claim, attach, focus];
+                core.connect("construct").apply(commands).unwrap();
+            }
+            let xp = wm_on_kit_core(&core, "restart-keys");
+            assert!(xp.windows.len() > 1);
+            assert_eq!(xp.joined(), theirs);
+            let model = core.model();
+            let model = model.lock().unwrap();
+            let has = model.scene.focused_surface();
+            assert_eq!(has == Some("letter"), theirs, "{has:?}");
+            let moved = model.focuses.len() > 1;
+            assert_eq!(moved, !theirs, "{:?}", model.focuses);
+        }
     }
 
     /// A restart reads the meta that the binary of 29e2cd77 wrote: the

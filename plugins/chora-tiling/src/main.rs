@@ -887,6 +887,7 @@ impl Tiling {
             self.book.set_output(&output.name);
         }
         self.grab_all()?;
+        let elsewhere = chora_kit::wm::focus::held_by_another_look(&mut self.rt.conn, NAME)?;
         let kept = self.query(&format!("owner:{NAME}"))?;
         if kept.iter().any(|n| n["id"] == NAME) {
             self.restore(&kept);
@@ -905,6 +906,9 @@ impl Tiling {
                 let changes = self.book.claim(id, node["to"].as_str(), None);
                 self.settle(changes)?;
             }
+        }
+        if elsewhere {
+            self.focus.lose();
         }
         self.relayout()?;
         self.still = false;
