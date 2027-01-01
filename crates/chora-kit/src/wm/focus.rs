@@ -11,8 +11,8 @@
 use super::{Why, state};
 use crate::conn::Conn;
 use chora_scene::{
-    Command, Event,
-    ipc::{Filter, Query},
+    Command, Event, Node,
+    ipc::{ClientError, Filter, Query},
 };
 
 use serde_json::Value;
@@ -57,6 +57,33 @@ pub fn taken(event: &Event, name: &str) -> bool {
         Event::FocusNode { owner, .. } => owner.as_ref().is_some_and(|owner| owner != name),
         _ => false,
     }
+}
+
+/// Whether another look than `name`, one with a claim, has the keyboard with
+/// a window or a node, and `name` has none: a look that starts again leaves
+/// it to the person, who went on there.
+///
+/// # Errors
+///
+/// The core does not answer a query.
+pub fn held_by_another_look(conn: &mut Conn, name: &str) -> Result<bool, ClientError> {
+    let query = Query {
+        selector: "*".into(),
+        filter: Some(Filter {
+            focused: true,
+            ..Filter::default()
+        }),
+    };
+    let focused: Vec<Node> = conn.call("scene.query", query)?;
+    let holders: Vec<String> = focused.into_iter().filter_map(|node| node.owner).collect();
+    if holders.is_empty() || holders.iter().any(|holder| holder == name) {
+        return Ok(false);
+    }
+    let claims = |node: Node| node.props.claim.and(node.owner);
+    let looks: Vec<String> = (conn.query("kind:group")?.into_iter())
+        .filter_map(claims)
+        .collect();
+    Ok(holders.iter().any(|holder| looks.contains(holder)))
 }
 
 /// Who holds the keyboard, seen from one look.

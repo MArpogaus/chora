@@ -393,8 +393,9 @@ impl Mc {
 
     /// Adopts the free surfaces among `nodes`, and those that the core
     /// reserved for mc, as after a restart; a dialog after its parent, whose
-    /// page names its own.
+    /// page names its own. They take the keyboard from no other look.
     pub(crate) fn adopt_free(&mut self, nodes: &[Value]) -> Result<(), ClientError> {
+        let keys = !chora_kit::wm::focus::held_by_another_look(&mut self.rt.conn, NAME)?;
         let dialog = |node: &&Value| self.dialogs.contains_key(node["id"].as_str().unwrap_or(""));
         let (dialogs, others): (Vec<&Value>, Vec<&Value>) = nodes.iter().partition(dialog);
         for node in others.into_iter().chain(dialogs) {
@@ -405,6 +406,7 @@ impl Mc {
             let named = Named::Is {
                 app_id: node["surface"]["app_id"].as_str().map(str::to_owned),
                 token: self.starting.contains_key(&token).then_some(token),
+                keys,
             };
             let changes = self.book.claim(id, node["to"].as_str(), None);
             self.settle(changes, &named)?;

@@ -1,6 +1,9 @@
 //! Starting the window manager: connecting, adopting the windows, creating the scene and the outputs.
 
-use chora_kit::{part::Host, wm::Created};
+use chora_kit::{
+    part::Host,
+    wm::{Created, focus::held_by_another_look},
+};
 
 use super::windows::cube_off_of;
 use super::{
@@ -194,8 +197,13 @@ impl Wm {
     /// person did nothing here yet. So it does when xp joins a session
     /// where another look holds a claim (ti-38): the person is in that
     /// look. The desktop then shows as not focused and the system key
-    /// stays free.
+    /// stays free. And so does an xp that starts again on a screen while the
+    /// person types into another look.
     pub(super) fn adopt_all(&mut self) -> Result<(), ClientError> {
+        let elsewhere = !self.cube_off() && held_by_another_look(&mut self.rt.conn, NAME)?;
+        if elsewhere {
+            self.arrival = super::Arrival::Returns;
+        }
         let mut nodes: Vec<chora_scene::Node> = self
             .rt
             .conn
@@ -232,10 +240,11 @@ impl Wm {
         self.opened.retain(|s| !kept.contains(s));
         self.opened.splice(0..0, kept);
         let top = self.topmost_except("");
-        if self.opened.is_empty() && !self.cube_off() && !self.claims_of_others()?.is_empty() {
+        let empty = self.opened.is_empty();
+        if elsewhere || empty && !self.cube_off() && !self.claims_of_others()?.is_empty() {
             self.arrival = super::Arrival::Joined;
         }
-        let commands = if self.opened.is_empty() && (self.cube_off() || self.joined()) {
+        let commands = if self.joined() || empty && self.cube_off() {
             self.grab_system_key(false);
             self.desk.focused = false;
             Vec::new()

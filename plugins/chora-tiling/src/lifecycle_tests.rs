@@ -433,6 +433,42 @@ fn a_sheet_that_was_open_at_a_crash_goes_at_the_restart() {
     assert!(sheets.iter().all(|id| there(id)));
 }
 
+/// The person wrote in the construct on their first screen when tiling on
+/// the second one crashed: tiling came back and gave the keyboard to its own
+/// window, and the rest of their words went into it.
+#[test]
+fn a_restart_leaves_the_keyboard_with_another_look() {
+    for theirs in [false, true] {
+        let core = FakeCore::start().selecting();
+        let mut crashed = on_kit_core(&core, "crash-keys");
+        open(&core, &mut crashed, "s1");
+        if theirs {
+            chora_kit::testing::surface(&core.model(), "letter");
+            let attach = Command::Attach {
+                surface: "letter".into(),
+                parent: ROOT.into(),
+            };
+            let focus = chora_kit::wm::focus::give("letter");
+            let claim = Command::Create {
+                id: "construct".into(),
+                kind: NodeKind::Group,
+                parent: ROOT.into(),
+                props: PropsUpdate {
+                    claim: Some(Some([0.0, 0.0, 800.0, 600.0])),
+                    ..PropsUpdate::default()
+                },
+            };
+            (core.connect("construct").apply(vec![claim, attach, focus])).unwrap();
+        }
+        let mut tiling = on_kit_core_again(&core, "crash-keys-again");
+        tiling.relayout().unwrap();
+        let model = core.model();
+        let model = model.lock().unwrap();
+        let has = model.scene.focused_surface();
+        assert_eq!(has, Some(if theirs { "letter" } else { "s1" }));
+    }
+}
+
 /// The core takes the space between two tiles as a node below both.
 #[test]
 fn the_seam_lies_below_the_tiles() {

@@ -865,6 +865,39 @@ fn a_restart_gives_the_keys_back_to_the_page_and_to_no_program_elsewhere() {
     assert_eq!(model.scene.focused_node(), Some(page.as_str()));
 }
 
+/// The person wrote in the construct on their first screen when mc on the
+/// second one crashed: mc came back and took the keyboard, and the rest of
+/// their words went nowhere.
+#[test]
+fn a_restart_leaves_the_keyboard_with_another_look() {
+    let (mut first, core, desk) = two("again-other");
+    opens(&mut first, &core, "s1");
+    drop(first);
+    surface(&core.model(), "letter");
+    let mut other = core.connect("construct");
+    let attach = Command::Attach {
+        surface: "letter".into(),
+        parent: ROOT.into(),
+    };
+    let focus = chora_kit::wm::focus::give("letter");
+    let claim = Command::Create {
+        id: "construct".into(),
+        kind: NodeKind::Group,
+        parent: ROOT.into(),
+        props: PropsUpdate {
+            claim: Some(Some([0.0, 0.0, 800.0, 600.0])),
+            ..PropsUpdate::default()
+        },
+    };
+    other.apply(vec![claim, attach, focus]).unwrap();
+    desk.uses("test");
+    let mut again = testing::unbuilt_on(&core, "again-other-2", [1280, 800]);
+    again.manage_windows = true;
+    again.start(Vec::new()).unwrap();
+    assert_eq!(focused(&core).as_deref(), Some("letter"));
+    assert_eq!(core.model().lock().unwrap().scene.focused_node(), None);
+}
+
 /// Another look took the second screen, and the person asked for the page
 /// that stood there before mc looked for the claim: mc went to that screen
 /// and lost it a moment later, and the page never came. The key looks first.

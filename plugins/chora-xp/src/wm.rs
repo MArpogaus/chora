@@ -283,12 +283,14 @@ fn helper_tip(helper: &chora_kit::helper::Helper, language: Language) -> String 
 /// How xp came into the session (ti-38). `Joined`: another look held a
 /// claim and xp had no window, so the keyboard stayed with that look; the
 /// desktop takes it only when the person comes, by a click, a window of
-/// xp that gets the focus or a node of xp that takes the keys. `Settled`
-/// otherwise, and from then on.
+/// xp that gets the focus or a node of xp that takes the keys. `Returns`:
+/// xp takes its windows again after a restart, and the person is in another
+/// look; then it joined too. `Settled` otherwise, and from then on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Arrival {
     Settled,
     Joined,
+    Returns,
 }
 
 /// The state of the window manager.
