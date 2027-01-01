@@ -2767,7 +2767,9 @@ the edge. A click of the left button closes the window; under the pointer
 the cross turns <code>urgent</code>. It fades in with the focus, shows on no other
 window. In fullscreen it sits inside the top right corner of the screen, 8 px
 down, since half of it would be off the screen. On a window that floats the button and the grip lie wholly above the
-edge, off the buttons of the program. Without the room for that they do not show on a dialog, and stay on the edge of another window. It is the group <code>tx-ID</code> after <code>tc-ID</code>, with
+edge, off the buttons of the program. Without the room for that they do not show on a dialog, and stay on the edge of another window. A program that draws a title
+bar of its own keeps its buttons free: a maximized window of it shows neither the button nor the grip, and on its tile both keep their own size
+in a large text size. It is the group <code>tx-ID</code> after <code>tc-ID</code>, with
 the clear square <code>txd-ID</code> of 24 px that takes the click, the disc <code>txc-ID</code>
 and the two strokes <code>txa-ID</code> and <code>txb-ID</code> of the cross. <code>tests/gate-tiling-close.sh</code> and
 <code>tests/gate-tiling-close-full.sh</code> check it.</p>
@@ -2847,6 +2849,11 @@ later <code>settings.set</code> or <code>settings.reload</code> leaves it as it 
 <td><code>next_layout</code></td>
 <td>none</td>
 <td><code>next_layout</code> of the bindings: the next layout of the current tag, and shows the layout chip</td>
+</tr>
+<tr>
+<td><code>restore_minimized</code></td>
+<td><code>output</code>, the current one by default</td>
+<td><code>restore_minimized</code> of the bindings: shows the window again that was minimized last</td>
 </tr>
 <tr>
 <td><code>show_keys</code></td>
@@ -2987,7 +2994,8 @@ had it before. When a screen goes, its page stays in the list and
 its program runs on, and the screen shows the page again as it comes back.
 While the main screen is away, the column stands on another one.
 After a restart of mc, as after a crash, each screen shows its page again and
-the window or the page that had the keyboard has it.</p>
+the window or the page that had the keyboard has it, unless the person writes
+in another look by then. So do xp and tiling.</p>
 <p>A scene of <code>chora-mc</code> is not a view of D35. It is a YAML file
 <code>NAME.yaml</code> in <code>$XDG_CONFIG_HOME/chora/mc/scenes/</code>: a grid of panels, each
 with a title and lines, or one app (a shell command, or a content of kind <code>app</code>) whose window
@@ -3203,8 +3211,8 @@ others to other window managers.</p>
 <code>app.open</code> call started: voice and agents make these calls, and such a
 window takes the keyboard only with a click. So does the window of a
 program that needs a second or more to open while you go on in another
-window: your page stays, and a notice names the page where it waits; a click
-on the notice goes there. A
+window, or type on a page: your page stays, and a notice names the page where
+it waits; a click on the notice goes there. A
 binding that shows a scene gives the keyboard to the window of that
 scene, or to none. A click on a line of the overview does the same. When a window closes,
 the scene that shows next takes the keyboard. A link that you click in
@@ -4875,7 +4883,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   a wireless network or <code>Offline</code>, with the address in its tooltip), the
   battery and the tray. In a large text size that has no room for all of
   them it leaves out the month, which the tooltip of the clock has, the
-  layout and the network. In a session with a German locale
+  network and the layout; how many windows are hidden it still says. In a session with a German locale
   <code>waybar/words-de.json</code> gives its fixed words. Without the locale of the session on the
   machine the clock has English words. The hidden module <code>custom/tags</code> runs <code>waybar/tags.sh</code>,
   which asks <code>choractl call tiling get_tags</code> once and lets <code>jq</code> with
@@ -4925,7 +4933,8 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   Every part of the panel is a door for the mouse. Left island: <strong>Apps</strong>
   runs the launcher (<code>chora-tiling --launch fuzzel</code>), the numbers 1 to 9 view that
   tag (<code>view_tag</code>), and the layout word, such as "Tile" or "Fair", goes to
-  the next layout (<code>next_layout</code>); <code>waybar/layout.sh</code> turns the layout into
+  the next layout (<code>next_layout</code>), or, while it says "1 hidden", shows that
+  window again (<code>restore_minimized</code>); <code>waybar/layout.sh</code> turns the layout into
   the word, in German with a German locale. Right island: <strong>Keys</strong>, which
   shows the key list (the method <code>show_keys</code>), the gear, which opens the settings (the method <code>show_settings</code>), and the power icon, which opens the power
   menu. Change the commands in <code>on-click</code> of <code>config.jsonc</code>.
