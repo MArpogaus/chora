@@ -236,3 +236,5 @@ GIMP's splash (mc, construct): both ordered from the xp session for group 19.
   groups 25 and 26, nor in 18 measured opens: 50 to 105 ms after the key or the click, cold or warm disk cache, at most 214 ms with six busy processes. Look at what else ran if it comes back.
 - **First wish of Vera and Anton (tiling, "Extra large", 1366x768, both yes on e85a696b6):** the list of all keys in the size asked for, by pages (design above). After it: Keys closes the chat
   and Settings does not; Apps shows 9 of 17 and no sign of more; two windows beside the chat are about 350 px wide; with the cursor in the chat the coloured frame stays on the window (Rolf too).
+- mc (Paul, e85a696b6): letters typed on a page are gone without a sign, he noticed at his next look (a page takes no text, by design: say so once in the footer?); the notice of a late window
+  goes after 10 s, and a click just then misses it (let it stay until the person was there or the window is gone); no two programs side by side; the footer shows "<- 8 Rent Book" while one is on 8.

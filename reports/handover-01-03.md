@@ -11,8 +11,9 @@
   Jon yes, "with one habit: I save and close everything before I log out"; the question at Log out names it now, programs are not waited for. Milan (by keys) yes, "on trial
   for a week", after his sentence stayed whole. Rolf: yes to the
   way windows come ("I can live with this every day"), not yet for one thing: the large text size does not reach the programs.
-  **construct** Hanna yes with a small reservation, Tomas and Mira not yet, with two screens "close". **mc** Paul yes, before
-  anyone told him that his account book had lost four lines: a late program took the words he typed on its page. Repaired on 01-01, he has not tried it again. Vera (67) yes, Karl yes, the newcomer Vera not yet (agenda, mail). Each is one simulated day, not a week.
+  **construct** Hanna yes with a small reservation, Tomas and Mira not yet, with two screens "close". **mc** Paul yes: a late
+  program had taken the words he typed on a page and cost him four lines of his account book. He did that day again after the repair, knowing of it, and his three files hold what he wrote.
+  What he types on a page itself is still gone without a sign, since a page takes no text. Vera (67) yes, Karl yes, the newcomer Vera not yet (agenda, mail). Each is one simulated day, not a week.
 - Persons with weak eyes chose the text size themselves. Yes in xp ("Extra large"), in mc on 1920x1200, and with "Large" in tiling, construct and mc on
   1366x768. With "Extra large" on 1366x768 yes in mc and in tiling. There Vera said "not yet" four times, each time for one thing that was then repaired, the last on 01-01 (the chat lay
   over a maximized window). Anton (61, cataract, 25 years of Windows, new to chora) said yes at once. Both name the same first wish: the list of all keys stays small, about 11 px (January).
