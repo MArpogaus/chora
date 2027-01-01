@@ -258,7 +258,7 @@ companion a session bus of its own (`dbus-run-session`).
   work is lost; the menu of tiling does.
 - construct: a picture opened from a terminal in full view stands beside it unseen, with no sign until `Alt+Esc` (seen once).
 - Without the program `file` a picture opens in the browser; `file` could go into `recommends` of the RPM.
-- Never tried: `rpm-ostree` (the ZBook has it), a real login screen, a GPU, suspend, Arch.
+- Never tried: secureblue itself (the update was tried in a bootc image of Fedora 44 without SELinux), a real login screen, a GPU, suspend, Arch.
 
 ## Two looks side by side: last replay of faults (01-01, 9cac437ac)
 - **mc dies and starts again beside another look: its windows and the keyboard go to the other look.** `start()` removes its old root with its last claim, the core frees the
