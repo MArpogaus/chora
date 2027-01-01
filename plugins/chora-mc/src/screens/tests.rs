@@ -890,6 +890,43 @@ fn an_mc_of_one_screen_claims_nothing_without_it() {
     assert!(claims(), "it is back");
 }
 
+/// The window was on the screen of an mc beside the construct as its cable
+/// was pulled: mc kept it with the keyboard, and it showed nowhere. It is
+/// free now for the look that has a screen.
+#[test]
+fn an_mc_of_one_screen_lets_its_windows_go_with_it() {
+    for certain in [true, false] {
+        let (mut mc, core, desk) = two(&format!("windows-gone-{certain}"));
+        desk.unplug(&mut mc, "side");
+        if certain {
+            mc.rt.set_outputs(vec!["test".into()]);
+            mc.book = chora_kit::wm::Book::new(NAME, true);
+            mc.book.set_output("test");
+        }
+        opens(&mut mc, &core, "s1");
+        let own = mc.output.clone().unwrap();
+        desk.unplug(&mut mc, "test");
+        let owner = || {
+            let model = core.model();
+            let model = model.lock().unwrap();
+            model.scene.node("s1").unwrap().owner.clone()
+        };
+        assert_eq!(owner().is_none(), certain);
+        assert_eq!(mc.windows.values().any(|s| s == "s1"), !certain);
+        let keys = core
+            .model()
+            .lock()
+            .unwrap()
+            .scene
+            .focused_node()
+            .map(str::to_owned);
+        assert!(!certain || keys.is_none(), "{keys:?}");
+        desk.plug(&mut mc, own);
+        opens(&mut mc, &core, "s2");
+        assert!(mc.windows.values().any(|s| s == "s2"), "its screen is back");
+    }
+}
+
 /// The person wrote in the construct on their first screen when mc on the
 /// second one crashed: mc came back and took the keyboard, and the rest of
 /// their words went nowhere.

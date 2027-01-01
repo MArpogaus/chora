@@ -539,6 +539,42 @@ mod tests {
         (core, xp)
     }
 
+    /// The window was on the screen of an xp beside the construct as its
+    /// cable was pulled: xp kept it with the keyboard, and it showed nowhere.
+    /// It is free now for the look that has a screen. An xp of all screens
+    /// has none for a moment only, and keeps its windows.
+    #[test]
+    fn an_xp_of_one_screen_lets_its_windows_go_with_it() {
+        for certain in [true, false] {
+            let core = FakeCore::start().selecting();
+            let output = chora_kit::testing::output("X");
+            core.outputs(serde_json::json!([output]));
+            let mut xp = wm_on_kit_core(&core, &format!("screen-gone-{certain}"));
+            let name = output.name.clone();
+            if certain {
+                xp.book =
+                    chora_kit::wm::Book::new(NAME, true).with_groups(crate::decoration::GROUP);
+                xp.book.set_output(&name);
+            }
+            surface(&core.model(), "s1");
+            xp.event(created("s1", None)).unwrap();
+            xp.event(Event::OutputRemoved { name }).unwrap();
+            {
+                let model = core.model();
+                let model = model.lock().unwrap();
+                let node = |id: &str| model.scene.node(id).cloned().unwrap();
+                assert_eq!(node("s1").owner.is_none(), certain);
+                assert_eq!(node(NAME).props.claim.is_none(), certain);
+                assert!(!certain || model.scene.focused_node().is_none());
+            }
+            assert_eq!(xp.windows.is_empty(), certain);
+            xp.event(Event::OutputChanged { output }).unwrap();
+            surface(&core.model(), "s2");
+            xp.event(created("s2", None)).unwrap();
+            assert!(xp.windows.iter().any(|w| w.surface == "s2"), "it is back");
+        }
+    }
+
     /// The person wrote in the construct on their first screen when xp on the
     /// second one crashed: xp came back and gave the keyboard to a window of
     /// its own, and the rest of their words went into it.

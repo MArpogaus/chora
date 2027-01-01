@@ -9,9 +9,9 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use chora_kit::wm::focus::{Holder, held_by_another_look};
+use chora_kit::wm::focus::{Holder, held_by_another_look, withdrawn};
 use chora_scene::{
-    Command, Node, OutputInfo, PropsUpdate, ROOT, claimant_at,
+    Command, Event, Node, OutputInfo, PropsUpdate, ROOT, claimant_at,
     ipc::{ClientError, RpcError},
 };
 
@@ -839,6 +839,7 @@ impl Mc {
     /// An output came or changed: only its own pages are built again.
     pub(crate) fn output_changed(&mut self, output: OutputInfo) -> Result<(), ClientError> {
         let name = output.name.clone();
+        self.book.set_output(&name);
         if self.output.is_none() {
             let page = self.last_pages.get(&name);
             let page = page.filter(|page| self.scenes.contains_key(*page));
@@ -883,8 +884,9 @@ impl Mc {
     }
 
     /// An output is gone. The next one that stays takes the scenes of the
-    /// only one (W11). An mc of certain screens claims none without them:
-    /// another look may have the one that comes to the same place.
+    /// only one (W11). An mc of certain screens lets its windows go without
+    /// them, so that another look shows them, and claims none: another look
+    /// may have the one that comes to the same place.
     pub(crate) fn output_left(&mut self, gone: &str) -> Result<(), ClientError> {
         if !self.screens().any(|(output, _)| output.name == gone) {
             return Ok(());
@@ -897,14 +899,10 @@ impl Mc {
             if self.output.is_some() {
                 return self.build();
             }
+            let name = gone.to_owned();
+            self.lifecycle(&Event::OutputRemoved { name })?;
             if self.manage_windows && self.rt.filters() {
-                return self.apply(vec![Command::Update {
-                    id: NAME.into(),
-                    props: PropsUpdate {
-                        claim: Some(None),
-                        ..PropsUpdate::default()
-                    },
-                }]);
+                return self.apply(withdrawn(NAME));
             }
             return Ok(());
         }

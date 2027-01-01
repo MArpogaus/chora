@@ -2,7 +2,7 @@
 
 use chora_kit::{
     part::Host,
-    wm::{Created, focus::held_by_another_look},
+    wm::{Book, Created, focus::held_by_another_look},
 };
 
 use super::windows::cube_off_of;
@@ -19,6 +19,19 @@ use chora_draw::fade::Fade;
 pub(super) struct Parts {
     desk: Host<chora_desk::talk::State>,
     panel: Host<chora_panel::talk::State>,
+}
+
+/// The book of xp. One of certain screens lets its windows go when the last
+/// of them goes, so that another look shows them; one on the faces of a cube
+/// keeps them, as it goes to the screens when its host ends.
+fn book(rt: &mut Runtime<KeyAction>) -> Result<Book, ClientError> {
+    let outputs = rt.outputs()?;
+    let screens = rt.filters() && !cube_off_of(outputs.iter().map(|o| o.is_virtual == Some(true)));
+    let mut book = Book::new(NAME, screens).with_groups(decoration::GROUP);
+    for output in &outputs {
+        book.set_output(&output.name);
+    }
+    Ok(book)
 }
 
 impl Parts {
@@ -60,12 +73,13 @@ impl Wm {
     /// As [`Self::start`], on a runtime that is connected already.
     #[allow(clippy::too_many_lines, reason = "one line per field of the plugin")]
     pub(super) fn start_on(
-        rt: Runtime<KeyAction>,
+        mut rt: Runtime<KeyAction>,
         parts: Parts,
         theme: Theme,
         settings: settings::File<Config>,
         slow: f64,
     ) -> Result<Self, ClientError> {
+        let book = book(&mut rt)?;
         let mut methods = METHODS.map(ExportMethod::from).to_vec();
         methods.push(give::method());
         methods.push(move_method());
@@ -141,7 +155,7 @@ impl Wm {
             cube_grab: None,
             kept: HashMap::new(),
             written: super::restart::Model::default(),
-            book: chora_kit::wm::Book::new(NAME, false).with_groups(decoration::GROUP),
+            book,
             launches: Launches::new(),
             notepad,
             volume: None,

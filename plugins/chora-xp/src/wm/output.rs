@@ -1,10 +1,11 @@
 //! Outputs coming, changing and going, and the windows that follow them.
 
-use chora_kit::wm::lodging::Lodging;
+use chora_kit::wm::{focus::withdrawn, lodging::Lodging};
 
 use super::{
-    Command, OutputInfo, Rect, Screen, Window, Wm, decoration::Frame, moved, screen, window,
+    Command, NAME, OutputInfo, Rect, Screen, Window, Wm, decoration::Frame, moved, screen, window,
 };
+use chora_scene::Event;
 
 /// The place and the client size that a window takes later, moved into an
 /// area as [`window::inside`] moves a frame. `percent` is the size of its
@@ -34,6 +35,7 @@ impl Wm {
         let dialogs = self.dialogs_on(&output.name);
         let Some(screen) = self.screens.named_mut(&output.name) else {
             self.meet_monitors();
+            self.book.set_output(&output.name);
             self.add_output(output);
             commands.extend(self.take_in_all());
             commands.extend(self.bring_home(&output.name));
@@ -232,12 +234,30 @@ impl Wm {
                 Lodging::lodge(&mut w.away, seat, &now, spot);
             }
             commands.extend(self.claim());
+            commands.extend(self.leave_the_last_screen(name));
             if self.screens.is_empty() && self.host.is_some() {
                 self.done = true;
             }
             self.sync_cube_keys();
         }
         commands
+    }
+
+    /// An xp of certain screens has none any more: it lets its windows go, so
+    /// that another look shows them, and holds neither a claim nor the
+    /// keyboard.
+    fn leave_the_last_screen(&mut self, gone: &str) -> Vec<Command> {
+        let name = gone.to_owned();
+        let left = self.window_left(&Event::OutputRemoved { name });
+        if let Err(err) = left {
+            crate::log::log_warn!("the windows of {gone}: {err}");
+        }
+        if !self.book.released() {
+            return Vec::new();
+        }
+        self.focused = None;
+        self.desk.focused = false;
+        withdrawn(NAME)
     }
 
     /// Moves the windows of a removed output to the area of another one, to

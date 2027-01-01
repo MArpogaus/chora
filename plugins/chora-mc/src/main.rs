@@ -610,6 +610,7 @@ impl Mc {
         dir: PathBuf,
         [shader, blur]: [PathBuf; 2],
     ) -> Self {
+        let book = chora_kit::wm::Book::new(NAME, rt.filters());
         let scenes = scene::load(&dir);
         let mut mc = Self {
             rt,
@@ -631,7 +632,7 @@ impl Mc {
             waits: BTreeMap::new(),
             over: BTreeSet::new(),
             full: BTreeSet::new(),
-            book: chora_kit::wm::Book::new(NAME, false),
+            book,
             transient: BTreeSet::new(),
             programs: chora_kit::xdg::data_dirs(),
             pids: HashMap::new(),

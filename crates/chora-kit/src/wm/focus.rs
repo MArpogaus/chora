@@ -11,7 +11,7 @@
 use super::{Why, state};
 use crate::conn::Conn;
 use chora_scene::{
-    Command, Event, Node,
+    Command, Event, Node, PropsUpdate,
     ipc::{ClientError, Filter, Query},
 };
 
@@ -22,6 +22,23 @@ use serde_json::Value;
 #[must_use]
 pub fn release() -> Command {
     Command::Focus { surface: None }
+}
+
+/// The commands of the look `name` that has no screen any more: it holds
+/// neither the keyboard nor a claim, so a new screen in its place is free
+/// for another look.
+#[must_use]
+pub fn withdrawn(name: &str) -> Vec<Command> {
+    vec![
+        Command::FocusNode { node: None },
+        Command::Update {
+            id: name.into(),
+            props: PropsUpdate {
+                claim: Some(None),
+                ..PropsUpdate::default()
+            },
+        },
+    ]
 }
 
 /// The command that gives the keyboard to the window `surface`, for a

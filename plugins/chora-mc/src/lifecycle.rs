@@ -262,7 +262,11 @@ impl Mc {
     /// events would adopt them a second time.
     pub(crate) fn start(&mut self, methods: Vec<ExportMethod>) -> Result<(), ClientError> {
         let voice = self.helper.asked(&mut self.rt.conn);
-        self.output = self.rt.outputs()?.into_iter().next();
+        let outputs = self.rt.outputs()?;
+        for output in &outputs {
+            self.book.set_output(&output.name);
+        }
+        self.output = outputs.into_iter().next();
         self.first_screens()?;
         let kept: Vec<Value> = self
             .rt
