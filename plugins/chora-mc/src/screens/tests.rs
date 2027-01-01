@@ -890,9 +890,10 @@ fn an_mc_of_one_screen_claims_nothing_without_it() {
     assert!(claims(), "it is back");
 }
 
-/// The window was on the screen of an mc beside the construct as its cable
-/// was pulled: mc kept it with the keyboard, and it showed nowhere. It is
-/// free now for the look that has a screen.
+/// The windows were on the screen of an mc beside the construct as its cable
+/// was pulled: mc kept them with the keyboard, and they showed nowhere. They
+/// are free now for the look that has a screen, and come back with the screen
+/// of mc when nobody took them.
 #[test]
 fn an_mc_of_one_screen_lets_its_windows_go_with_it() {
     for certain in [true, false] {
@@ -903,27 +904,29 @@ fn an_mc_of_one_screen_lets_its_windows_go_with_it() {
             mc.book = chora_kit::wm::Book::new(NAME, true);
             mc.book.set_output("test");
         }
-        opens(&mut mc, &core, "s1");
+        let all = ["s1", "s2", "s3"];
+        for id in all {
+            opens(&mut mc, &core, id);
+        }
+        let has = |mc: &Mc| all.map(|id| mc.windows.values().any(|s| s == id));
         let own = mc.output.clone().unwrap();
         desk.unplug(&mut mc, "test");
-        let owner = || {
-            let model = core.model();
-            let model = model.lock().unwrap();
-            model.scene.node("s1").unwrap().owner.clone()
+        let model = core.model();
+        let owner = |id: &str| {
+            let node = model.lock().unwrap().scene.node(id).cloned();
+            node.unwrap().owner
         };
-        assert_eq!(owner().is_none(), certain);
-        assert_eq!(mc.windows.values().any(|s| s == "s1"), !certain);
-        let keys = core
-            .model()
-            .lock()
-            .unwrap()
-            .scene
-            .focused_node()
-            .map(str::to_owned);
-        assert!(!certain || keys.is_none(), "{keys:?}");
+        assert_eq!(all.map(|s| owner(s).is_none()), [certain; 3]);
+        assert_eq!(has(&mc), [!certain; 3]);
+        let keys = model.lock().unwrap().scene.focused_node().is_some();
+        assert!(!certain || !keys, "mc holds the keyboard");
+        if certain {
+            let mut model = model.lock().unwrap();
+            model.scene.reserve("s2", Some("construct"));
+        }
         desk.plug(&mut mc, own);
-        opens(&mut mc, &core, "s2");
-        assert!(mc.windows.values().any(|s| s == "s2"), "its screen is back");
+        assert_eq!(has(&mc), [true, !certain, true], "its screen is back");
+        assert!(mc.current.is_some(), "a page shows");
     }
 }
 

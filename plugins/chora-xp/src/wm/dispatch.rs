@@ -109,7 +109,10 @@ impl Wm {
             Event::PointerScroll { node, dy, .. } => self.scrolled(&node, dy), // injected: an injected wheel scrolls Help like a hand does
             Event::OutputChanged { output } => {
                 let output = without_reserve(&self.reserved, output);
-                [self.rescale()?, self.output_changed(&output)].concat()
+                let free = self.book.output_back(&output.name, &mut self.rt.conn)?;
+                let commands = [self.rescale()?, self.output_changed(&output)].concat();
+                self.apply(commands)?;
+                return free.iter().try_for_each(|event| self.window_left(event));
             }
             Event::OutputRemoved { name } => [self.rescale()?, self.output_removed(&name)].concat(),
             Event::InputUngrabbed { binding } => self.ungrabbed(&binding),

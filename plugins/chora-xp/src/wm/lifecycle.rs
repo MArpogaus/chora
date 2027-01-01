@@ -541,7 +541,8 @@ mod tests {
 
     /// The window was on the screen of an xp beside the construct as its
     /// cable was pulled: xp kept it with the keyboard, and it showed nowhere.
-    /// It is free now for the look that has a screen. An xp of all screens
+    /// It is free now for the look that has a screen, and comes back with the
+    /// screen of xp when nobody took it. An xp of all screens
     /// has none for a moment only, and keeps its windows.
     #[test]
     fn an_xp_of_one_screen_lets_its_windows_go_with_it() {
@@ -556,23 +557,43 @@ mod tests {
                     chora_kit::wm::Book::new(NAME, true).with_groups(crate::decoration::GROUP);
                 xp.book.set_output(&name);
             }
-            surface(&core.model(), "s1");
-            xp.event(created("s1", None)).unwrap();
+            let all = ["s1", "s2", "s3"];
+            for id in all {
+                surface(&core.model(), id);
+                xp.event(created(id, None)).unwrap();
+            }
             xp.event(Event::OutputRemoved { name }).unwrap();
             {
                 let model = core.model();
-                let model = model.lock().unwrap();
+                let mut model = model.lock().unwrap();
                 let node = |id: &str| model.scene.node(id).cloned().unwrap();
-                assert_eq!(node("s1").owner.is_none(), certain);
+                assert_eq!(all.map(|id| node(id).owner.is_none()), [certain; 3]);
                 assert_eq!(node(NAME).props.claim.is_none(), certain);
                 assert!(!certain || model.scene.focused_node().is_none());
+                if certain {
+                    model.scene.reserve("s2", Some("construct"));
+                }
             }
             assert_eq!(xp.windows.is_empty(), certain);
             xp.event(Event::OutputChanged { output }).unwrap();
-            surface(&core.model(), "s2");
-            xp.event(created("s2", None)).unwrap();
-            assert!(xp.windows.iter().any(|w| w.surface == "s2"), "it is back");
+            let has = all.map(|id| xp.windows.iter().any(|w| w.surface == id));
+            assert_eq!(has, [true, !certain, true], "its screen is back");
         }
+    }
+
+    /// The screen of an xp beside another look went, and nobody has the
+    /// keyboard: xp, which shows nowhere, leaves it alone.
+    #[test]
+    fn an_xp_without_a_screen_asks_for_no_keyboard() {
+        let core = FakeCore::start().selecting();
+        let mut xp = wm_on_kit_core(&core, "no-screen-no-keys");
+        let mut asks = |certain| {
+            xp.book = chora_kit::wm::Book::new(NAME, certain);
+            xp.focused = None;
+            matches!(xp.desktop_keys(), Command::FocusNode { node: Some(_) })
+        };
+        assert!(asks(false), "the desktop has it on a screen");
+        assert!(!asks(true));
     }
 
     /// The person wrote in the construct on their first screen when xp on the

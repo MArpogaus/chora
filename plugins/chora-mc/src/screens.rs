@@ -839,7 +839,7 @@ impl Mc {
     /// An output came or changed: only its own pages are built again.
     pub(crate) fn output_changed(&mut self, output: OutputInfo) -> Result<(), ClientError> {
         let name = output.name.clone();
-        self.book.set_output(&name);
+        let free = self.book.output_back(&name, &mut self.rt.conn)?;
         if self.output.is_none() {
             let page = self.last_pages.get(&name);
             let page = page.filter(|page| self.scenes.contains_key(*page));
@@ -847,7 +847,12 @@ impl Mc {
             self.first_main.get_or_insert(name);
             self.output = Some(output);
             self.build()?;
-            return self.sync_screens();
+            self.sync_screens()?;
+            free.iter().try_for_each(|event| self.lifecycle(event))?;
+            if self.current.is_none() {
+                self.show(&self.after(""), false)?;
+            }
+            return Ok(());
         }
         let main = self.main_output().is_some_and(|o| o.name == name);
         let hand = self.output.iter_mut();
@@ -899,12 +904,12 @@ impl Mc {
             if self.output.is_some() {
                 return self.build();
             }
-            let name = gone.to_owned();
-            self.lifecycle(&Event::OutputRemoved { name })?;
             if self.manage_windows && self.rt.filters() {
-                return self.apply(withdrawn(NAME));
+                self.current = None;
+                self.apply(withdrawn(NAME))?;
             }
-            return Ok(());
+            let name = gone.to_owned();
+            return self.lifecycle(&Event::OutputRemoved { name });
         }
         self.drop_screen(gone)
     }

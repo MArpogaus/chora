@@ -619,9 +619,10 @@ window, so a requested value wins over the style for that window.
 can come more than once. So each window manager takes its own outputs.
 It leaves a new window that the core reserves for another client to that
 client. When the last of its `--output` outputs goes, it gives its
-windows away, and another window manager adopts them. It takes new
-windows again when one of its outputs comes back. So do `chora-xp` and
-`chora-mc --manage-windows`. Next to `chora-xp`,
+windows away, and another window manager adopts them. When one of its
+outputs comes back, it takes new windows again, and the old ones that
+nobody adopted. So do `chora-xp` and `chora-mc --manage-windows`. Next
+to `chora-xp`,
 tiling needs `modifier: Super`: with `Alt`, tiling grabs Alt+Space for
 its launcher, and the system menu of XP does not open.
 

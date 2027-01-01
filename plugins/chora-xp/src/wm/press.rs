@@ -330,9 +330,10 @@ impl Wm {
     /// the focused window gets it. A window of another window manager
     /// with the focus keeps it, so that one look holds the keys (I3), and
     /// so does a node of another client (rcf-9): xp's none releases only
-    /// a node of xp.
+    /// a node of xp. Without a screen of its own xp takes none.
     pub(super) fn desktop_keys(&self) -> Command {
-        let desktop = self.focused.is_none() && !self.focus_away() && !self.node_away();
+        let away = self.focus_away() || self.node_away() || self.book.released();
+        let desktop = self.focused.is_none() && !away;
         Command::FocusNode {
             node: desktop.then(|| {
                 (self.panels.last()).map_or_else(|| KEYS.into(), |panel| panel.window_ref().group())

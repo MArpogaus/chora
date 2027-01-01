@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use crate::conn::Conn;
 use chora_scene::{
     Command, Event, GivenGrab, PropsUpdate,
-    ipc::{Emit, RpcError},
+    ipc::{ClientError, Emit, RpcError},
 };
 
 use serde::Serialize;
@@ -268,6 +268,26 @@ impl Book {
         if !self.outputs.iter().any(|o| o == name) {
             self.outputs.push(name.into());
         }
+    }
+
+    /// An output of the look came or changed. When the look had none before,
+    /// it takes in what belongs to nobody, as at its start: these are the
+    /// events of those windows, as the core sends them for a window that
+    /// another look lets go. The look answers them once the output stands.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the core does not answer.
+    pub fn output_back(&mut self, name: &str, conn: &mut Conn) -> Result<Vec<Event>, ClientError> {
+        let had_none = self.released();
+        self.set_output(name);
+        if !had_none {
+            return Ok(Vec::new());
+        }
+        let mut free = conn.query("kind:surface")?;
+        free.retain(|n| n.owner.is_none() && n.to.as_ref().is_none_or(|to| *to == self.name));
+        let event = |n: chora_scene::Node| Event::SurfaceDetached { surface: n.id };
+        Ok(free.into_iter().map(event).collect())
     }
 
     /// The claim filter for a free surface, at the start or when the core

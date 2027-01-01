@@ -539,7 +539,11 @@ impl Mc {
         if self.helper.hear_asking(event, &mut self.rt.conn) {
             self.rows_hear()?;
         }
-        if chora_kit::wm::Book::hears(event) {
+        let screens = matches!(
+            event,
+            chora_scene::Event::OutputChanged { .. } | chora_scene::Event::OutputRemoved { .. }
+        );
+        if chora_kit::wm::Book::hears(event) && !screens {
             self.lifecycle(event)?;
         }
         let focus = self.focus.hear(event);

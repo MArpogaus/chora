@@ -454,3 +454,31 @@ fn a_created_surface_tells_its_facts_and_its_label() {
     };
     assert_eq!(Created::of(&gone), None);
 }
+
+/// A look that has a screen again after it had none takes what belongs to
+/// nobody, and leaves what the core keeps for another client. A second screen
+/// brings nothing.
+#[test]
+fn the_first_output_back_brings_the_windows_of_nobody() {
+    let core = FakeCore::start().selecting();
+    let mut look = Look::new(&core, true);
+    look.book.set_output("DP-1");
+    for id in ["s1", "s2", "s3"] {
+        surface(&core.model(), id);
+        look.hear(&created(id, None));
+    }
+    let free = look.book.output_back("DP-2", &mut look.conn).unwrap();
+    assert_eq!(free, [], "the look had a screen");
+    for name in ["DP-1", "DP-2"] {
+        look.hear(&Event::OutputRemoved { name: name.into() });
+    }
+    let model = core.model();
+    model.lock().unwrap().scene.reserve("s2", Some("other"));
+    model.lock().unwrap().scene.reserve("s3", Some(NAME));
+    let free = look.book.output_back("DP-1", &mut look.conn).unwrap();
+    for event in &free {
+        look.hear(event);
+    }
+    let has = ["s1", "s2", "s3"].map(|id| look.book.has(id));
+    assert_eq!(has, [true, false, true]);
+}

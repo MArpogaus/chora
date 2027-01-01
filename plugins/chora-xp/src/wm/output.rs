@@ -35,7 +35,6 @@ impl Wm {
         let dialogs = self.dialogs_on(&output.name);
         let Some(screen) = self.screens.named_mut(&output.name) else {
             self.meet_monitors();
-            self.book.set_output(&output.name);
             self.add_output(output);
             commands.extend(self.take_in_all());
             commands.extend(self.bring_home(&output.name));
