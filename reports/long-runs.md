@@ -111,5 +111,8 @@ none red, no refused drawing. For 1000 acts: tiling +49 kB (error 8), notices +3
 
 - The red one: in the dark theme the words of the top bar of the construct have 4.92:1 over the bright sky of a face (wanted 5:1). It stays so; the
   ground of the bar follows no picture behind it (`doors.rs`, `strong: false`). A question of looks, January.
-- xp took 12 MB in one step after 80 minutes and kept them for the last 100: not a growth, the act is not found.
-- The notices in xp grow by 44 kB for 1000 acts and do not level: 1.3 MB in three hours. Being looked into.
+- xp takes 12 MB when Display Properties opens for the first time, and no more at the next 19: freed memory that glibc keeps (the sample decodes the
+  whole wallpaper). January, if at all: `malloc_trim` after the dialog, as the core does (`heap.rs`).
+- The notices grow by 1.6 kB for each new text, a cache of drawn pictures with a limit of 8192 (`theme.rs`, PICTURES): 12,000 new texts end at 24.5 MB
+  and stay there. 100 notices a day add 0.16 MB. January, if at all: a smaller limit for the notices.
+- **No leak is known in any look.**
