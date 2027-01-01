@@ -90,6 +90,8 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - 19:40: GROUP 21 = d68ae4c43 on the session branch and hold/g21, six commits on 306167710: outputs-7 (2), tiling-7 (2), xp-8 (2: a menu opened after a start stays, 30 of 30
   against 0 of 30; LATE is 1 s, 240 of 240 live; 3 s stay after a picture that the person waited for). Conflict in xp's wm/tests_moved.rs: both tests stand. CI and the round
   (/tmp/xr/g21a.sh, then g21round.sh) run. xp and tiling rest. Then the SHA goes to programs-flat (A, B, Vera, Rolf), long-runs, clients.
+- 01-01 03:40: CI of 73e332c5f red in `deny` alone: RUSTSEC-2026-0752 of today (deadlock of a D-Bus service in zbus 6.11; dev has it too). ea351be91 takes zbus 6.12 (chora-notify, 61 tests
+  green). Package of 73e332c5f good (1.7482, four looks start). Running: CI of ea351be91; `/tmp/xr/zb.sh` (Fedora build and the 19 gates with notices, xp e2e). Then to_dev.sh ea351be91.
 - 01-01 03:20: ROUND on de6c833f2: docs 0, 4644 unit tests and the known foot test; 70 gates, 4 hotplug, xp e2e, 4 tours all 0; cost 58.0 to 58.2 ms. The clippy ratchet was over by one
   (a test helper of xp-9; neither hook nor CI sees it, only g23a.sh): 73e332c5f repairs it, test code alone. Its CI runs, then to_dev.sh 73e332c5f. Package of hold/g23 is built beside it.
 - 01-01 02:00: soak of group 22: xp 5073 green (175 rounds), but the core grows +210 kB heap and +1139 kB mmap per 1000 acts: ORDER to long-runs, the search of mc for xp on de6c833f2,
