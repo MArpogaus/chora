@@ -822,8 +822,8 @@ A new window takes the keyboard. The exception is a window that an
 `app.open` call started: voice and agents make these calls, and such a
 window takes the keyboard only with a click. So does the window of a
 program that needs a second or more to open while you go on in another
-window: your page stays, and a notice names the page where it waits; a click
-on the notice goes there. A
+window, or type on a page: your page stays, and a notice names the page where
+it waits; a click on the notice goes there. A
 binding that shows a scene gives the keyboard to the window of that
 scene, or to none. A click on a line of the overview does the same. When a window closes,
 the scene that shows next takes the keyboard. A link that you click in
