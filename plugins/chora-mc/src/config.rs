@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 pub const DEFAULT: &str = include_str!("../mc.yaml");
 
 /// The styles that the plugin uses itself.
-const NEEDED: [&str; 8] = [
+const NEEDED: [&str; 9] = [
     "chapter_number",
     "chapter",
     "running_head",
@@ -24,6 +24,7 @@ const NEEDED: [&str; 8] = [
     "margin",
     "hud",
     "label",
+    "data",
 ];
 /// The contents of 0.9.0-rc.3 that are none any more: the notices, the urgent
 /// ones and the questions stand in the margin without a rule.
@@ -588,9 +589,7 @@ impl Settings for Config {
             return Vec::new();
         };
         for (name, style) in default.styles {
-            if NEEDED.contains(&name.as_str()) {
-                self.styles.entry(name).or_insert(style);
-            }
+            self.styles.entry(name).or_insert(style);
         }
         let mut warnings = Vec::new();
         let presets = self.presets.values_mut().map(|preset| &mut preset.rules);
@@ -758,6 +757,18 @@ mod tests {
         let mut config = parse::<Config>(DEFAULT).unwrap();
         config.styles.remove("label");
         assert_eq!(config.check(), Err("styles: no label".into()));
+    }
+
+    /// A person writes one style into the file, and mc starts: what it draws
+    /// with, as the mark at the foot of a page, comes from the default.
+    #[test]
+    fn a_file_with_one_style_keeps_the_others_of_the_default() {
+        let mut config = parse::<Config>(DEFAULT).unwrap();
+        config.styles.retain(|name, _| name == "body");
+        config.refuse();
+        for name in parse::<Config>(DEFAULT).unwrap().styles.keys() {
+            assert!(config.resolve(name, None).is_ok(), "no style {name}");
+        }
     }
 
     /// The default drags a window of mc with Super and the left button.
