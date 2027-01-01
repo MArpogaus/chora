@@ -35,18 +35,17 @@ the voice agent `~/.config/containers/systemd/` and
 Older versions brought `texlive-tex-gyre`, which chora needs no more:
 `sudo dnf remove texlive-tex-gyre`.
 
-On an image-based system, `rpm-ostree` notes each file that you layer, and an
-upgrade of the system leaves chora as it is. To update, take the old one out
-and put the new one in, then reboot once:
+On an image-based system, `rpm-ostree` refuses a newer file beside the old
+one, and an upgrade of the system leaves chora as it is. To update, change the
+old one for the new one, then reboot:
 
 ```bash
-rpm-ostree uninstall chora
-rpm-ostree install ./chora-NEW.rpm
+rpm-ostree install --uninstall=chora ./chora-NEW.rpm
 systemctl reboot
 ```
 
-`rpm-ostree rollback` and a reboot go back to the system before. The chora
-project has not tried these steps on such a system yet.
+The system before stays in the boot menu, and `rpm-ostree rollback` goes back
+to it.
 
 The package installs the core `chora`, the tool `choractl`, the plugins
 and the session files. It also holds the voice agent `chora-voice` and
