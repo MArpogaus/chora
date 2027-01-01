@@ -9,7 +9,8 @@
   a second program started quickly was lost (repaired since). **tiling** the same Ben yes, at the desk and with the laptop alone. Una yes, two half days with docking.
   Beatrix yes: her letter died as she undocked, and after the repair it lived through five times out and in ("if Writer dies at the dock once more, my yes is gone").
   Jon yes, "with one habit: I save and close everything before I log out"; the question at Log out names it now, programs are not waited for. Milan (by keys) yes, "on trial
-  for a week", after his sentence stayed whole. Rolf not yet, twice: the large text size does not reach the programs, and each new window pushes his letter aside.
+  for a week", after his sentence stayed whole. Rolf: yes to the
+  way windows come ("I can live with this every day"), not yet for one thing: the large text size does not reach the programs.
   **construct** Hanna yes with a small reservation, Tomas and Mira not yet, with two screens "close". **mc** Paul "not yet, but closer"
   (left: a question stands far from its program, in work; the text size does not reach the programs), Vera not yet (agenda, mail). Each is one simulated day, not a week.
 - Two persons with weak eyes chose the text size themselves. Yes in xp ("Extra large"), in mc on 1920x1200, and with "Large" in tiling, construct and mc on

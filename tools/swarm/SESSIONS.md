@@ -90,6 +90,9 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - 19:40: GROUP 21 = d68ae4c43 on the session branch and hold/g21, six commits on 306167710: outputs-7 (2), tiling-7 (2), xp-8 (2: a menu opened after a start stays, 30 of 30
   against 0 of 30; LATE is 1 s, 240 of 240 live; 3 s stay after a picture that the person waited for). Conflict in xp's wm/tests_moved.rs: both tests stand. CI and the round
   (/tmp/xr/g21a.sh, then g21round.sh) run. xp and tiling rest. Then the SHA goes to programs-flat (A, B, Vera, Rolf), long-runs, clients.
+- 01-01 00:50: programs-flat on de6c833f2: keyboard taken 0 of 24 (Writer, Inkscape, four looks; before 6 of 13), waiting 6 of 6. ROLF: YES on the letter ("I can live with this every
+  day"). VERA: not yet, "but it is close": the first word goes to the picture. New: the picture is `fixed: true` as it shows, 28 of 29. ORDER to xp: draft `swarm/xp-10` until 12:00
+  (a fixed first window gets the keyboard after 1 s); I take it only if small and clean. CI of group 23: 25 of 25.
 - 01-01 00:35: GROUP 23 = de6c833f2 (hold/g23, session branch): tiling-8; xp-9 = a7d57ab69 (`pressed_ms` in surface.created, the window after a picture is late exactly when the
   person pressed since it came; construct uses the kit's Starts), e29b1be51 (a dialog is carried), 3797412fd (name of the entry). Live with Writer and Inkscape: waiting 72 of 72;
   typing 40 of 72 whole, 29 one word (into the picture), 3 all words (the document came before the first key, 0.5 s: the rule of the first second). Both gaps: January. Next: after the

@@ -202,3 +202,5 @@ GIMP's splash (mc, construct): both ordered from the xp session for group 19.
 - A window is judged when it is created and takes the keyboard when it shows, 0.2-0.4 s later; who begins to type between the two loses the words to it (3 of 72 warm starts). Judge
   again when it shows (xp-9, gap B).
 - construct: a program from an external launcher or the terminal key is not in the kit's list of starts, so the window after its picture is judged as before (xp-9).
+- tiling: two late programs keep both red frames until the person goes to them, so red does not tell which is new; on a narrow window the X of chora and that of the program stand a few
+  pixels apart (Rolf).
