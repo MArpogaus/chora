@@ -13,7 +13,7 @@ notes tight. Push back on contradictions.
 - **Review by 26 readers** (12-30, commit 9f90837cf): 73 findings stand, 65 without doubles: `tools/swarm/repair/*.json`. Worst: no lock before suspend in xp, construct and mc,
   menus cut at the edge of a tile, no full screen in xp and construct, a lid that closes, a stuck modifier.
 - **Swarm** (`tools/swarm/`): repair sessions for input, outputs, render, ipc, session, tiling, xp, construct, mc, services, text-size, space-two; test sessions by area.
-- dev = 2da6acc5e (groups 1 to 22). The second wave began on groups 1 to 18 and replays on groups 20 and 21 (`tools/swarm/SESSIONS.md`). January: `tools/swarm/findings/january.md`.
+- dev = c77821bca (groups 1 to 23). The second wave began on groups 1 to 18 and replays on later ones (`tools/swarm/SESSIONS.md`). January: `tools/swarm/findings/january.md`.
 - Questions left for the hand-over: hint on a cube face, the voice agent awake or asleep, the judge after 01-03, `docs/rig.md` (no `tools/rig` in git).
 - **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Look with `df` before a big build. The links of
   `/tmp/claude-0/ct3` `plugins`, `flavors`, `crates`, `services` into `wt/fix` must exist, else gates find no art.
@@ -38,13 +38,13 @@ notes tight. Push back on contradictions.
 3. **Structure first** (owner, 12-26 evening; design `STRUCTURE.md`), 4. **the bugs**, 5. **tours complete**, 6. **daily driver without the
    ZBook** (long runs, package, hotplug): done.
 7. **Simulated users**, a fresh one per look that changed. Findings: reproduce, red test, fix.
-8. **Hand-over on 3 January.** Nothing new on the last day: dev green, films, open list, steps for the ZBook.
+8. **Hand-over on 3 January.** Nothing new on the last day: dev green, films, open list, steps for the ZBook. The questions come as dialogs.
 
 | Day | Work |
 |---|---|
 | 12-30, 12-31 | swarm: repairs drafted, read, taken in small groups, each through the whole CI to dev. **Last draft of the first wave: 12-31 14:00 UTC** |
 | 01-01 | the three new things in; second wave of simulated users and real programs on the repaired code. **Last draft of all: 01-01 20:00 UTC**; after it only what loses work, windows, the keyboard or the session |
-| 01-02 | only repairs. Full CI, long runs, package, films, hand-over text (`reports/handover-01-03.md`) |
+| 01-02 | only repairs. One full round here (until then only what `reach.py` names), full CI, long runs, package, films, hand-over text (`reports/handover-01-03.md`) |
 | 01-03 | hand-over, nothing new |
 
 Dropped first if time runs short, in this order: hotplug outside tiling, simulated users for looks that did not change.

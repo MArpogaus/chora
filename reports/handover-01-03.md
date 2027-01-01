@@ -12,11 +12,11 @@
   for a week", after his sentence stayed whole. Rolf: yes to the
   way windows come ("I can live with this every day"), not yet for one thing: the large text size does not reach the programs.
   **construct** Hanna yes with a small reservation, Tomas and Mira not yet, with two screens "close". **mc** Paul "not yet, but closer"
-  (left: a question stands far from its program, in work; the text size does not reach the programs), Vera not yet (agenda, mail). Each is one simulated day, not a week.
+  (left: the text size does not reach the programs; a question stands beside its program now, he has not tried that), Vera not yet (agenda, mail). Each is one simulated day, not a week.
 - Two persons with weak eyes chose the text size themselves. Yes in xp ("Extra large"), in mc on 1920x1200, and with "Large" in tiling, construct and mc on
-  1366x768. Not yet in construct on 1920x1200, only for the ways by mouse (question 3), and with "Extra large" on 1366x768 in tiling (in work) and mc.
-- Screens tried (headless): 1366x768 to 3840x2160, scale 1 to 2, text 100 to 150, two screens with different scales, docking: nothing cut or left out but
-  the title of mc over its column (in work) and Help of xp by 2 px.
+  1366x768. Not yet in construct on 1920x1200, only for the ways by mouse (question 3), and with "Extra large" on 1366x768 in tiling (the two faults are repaired, nobody tried again) and mc.
+- Screens tried (headless): 1366x768 to 3840x2160, scale 1 to 2, text 100 to 150, two screens with different scales, docking: nothing cut or left out. Two
+  faults of that round are repaired: the title of mc over its column, and Help of xp under the taskbar.
 - Install: Fedora 44 yes. Arch no: its libdisplay-info 0.4 is newer than what the graphics crate of chora takes (0.3).
 - Not tested by anyone: a real screen, a real graphics card, suspend, the microphone and brightness keys, a day of real work.
 
@@ -62,6 +62,7 @@ Start with **tiling**: it has the shared window code and the most rounds of user
 - The settings open in nano where `EDITOR` is not set, before vi.
 
 ## Questions, answers wanted
+On 01-03 they come as dialogs, a few at a time; this list is for reading up.
 0. The most wanted: the row "Text size" changes the looks, not the text inside programs. For Rolf (tiling) and Paul (mc) this alone is now the first reason
    for "not yet". It could also set the size of GTK programs (`text-scaling-factor`, Firefox follows too). The price: the value then holds in GNOME as well.
    Recommended, with a line under the row that says so.
@@ -76,14 +77,15 @@ Start with **tiling**: it has the shared window code and the most rounds of user
    does for a film? Recommended; not done, as xp is frozen.
 8. Construct: after a window closes, back into the window used before? Recommended. Today the person stands outside, and who types on loses the words:
    Tomas 8 of 8, although the strip "Enter Fly in" shows. He calls it the one thing between him and a yes; Mira stood outside 9 of 9 times.
-   A draft is being made on the branch `swarm/construct-back`; it does not go to `dev` before your yes.
+   The draft is ready on the branch `swarm/construct-back`; it does not go to `dev` before your yes. Its price: a terminal that runs `less` closes on a typed "q".
 9. Docked with the lid closed, all windows are on the monitor. The lid opens, and those that began on the laptop go back to it at once. Meant so, or only
    when a monitor comes back?
 
+10. The core could draw nothing while nothing changes: 2 to 7 % of a processor became 0.3 to 1.4 % here (`reports/design-sleep-at-rest.md`, branch `swarm/render-sleep`).
+   The plan had left this out ("render on demand"), and work on the drawing waits for the numbers of the ZBook; the draft went beyond that, and nothing more
+   happens on it. Try it on the ZBook in January if the live check shows a processor that is too busy at rest? Recommended: only then.
+
 ## January, in this order
-0. The core sleeps at rest: 2 to 7 % of a processor becomes 0.3 to 1.4 % (`reports/design-sleep-at-rest.md`), branch `swarm/render-sleep`. Try it on the
-   ZBook first: suspend, lid, dock, a night locked, the first key after minutes of rest, two real screens. If something looks frozen, `CHORA_SLEEP=0` tells
-   whether the rest is the cause.
 1. What the four tables of the ZBook show as slow.
 2. Text typed while a program starts goes to its window, if step 4 on the ZBook loses letters (`reports/design-typed-at-a-start.md`).
 3. Structure (decided 12-26): the stacking seam inside xp, one command for windows in every look (`window.set`), the kit in its own folder.

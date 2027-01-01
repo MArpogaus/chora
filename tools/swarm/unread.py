@@ -1,5 +1,5 @@
 """Lists for each commit of a range the lines that never stood in a tool result of the transcripts.
-Usage: python3 -I unread.py RANGE; the lines go to /tmp/xr/unread.json."""
+Usage: python3 -I unread.py RANGE; the lines go to /tmp/xr/unread.json. Status 1 when there are any."""
 import json,re,subprocess,sys,pathlib
 rng=sys.argv[1]; repo='/home/user/wt/fix'
 seen=set()
@@ -45,3 +45,4 @@ json.dump([(h,k,n,m) for h,k,n,m in out],open('/tmp/xr/unread.json','w'))
 print(len(out),'commits with unseen lines,',tot,'lines')
 for h,k,n,m in sorted(out,key=lambda r:-r[1]):
     print(h,f'{k}/{n}',run('log','-1','--format=%ad %s','--date=format:%d.%H:%M',h).strip()[:80],{f.split('/')[-1]:len(v) for f,v in list(m.items())[:5]})
+sys.exit(1 if tot else 0)

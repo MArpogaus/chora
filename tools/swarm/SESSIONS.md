@@ -20,22 +20,8 @@ list of tiling (repaired in 5) and menus in a clip that made each frame 13 % dea
 4 and 5 = 03f18e76c, with a6de70559 on top: branch hold/g45, local. 6 = in wt/rev, picked, not built.
 Run the ratchets after each combination, before the push. What runs per frame is measured: `cost.sh`, old against new, at most 2 % dearer.
 
-| Area | Commits read and taken | Open |
-|---|---|---|
-| main | 2: a ring of popups, too many popups, too deep subsurfaces (`nesting.rs`) | |
-| mc | 1: 48, 50, 49, 51; 2: 52; second screen drafted | faults 2 to 4 of the users, gates, then the whole branch at once |
-| tiling | 1: 33, 32; 3: T1, 34, T2, 35, T3; 5: margins; N1 to N8 drafted | N9, N10, F6, F7 |
-| input | 2: 0, 3, 4; 4: 8; 6: 4b, 8b, F1, F2; read: c707bbda9, da620a2fd; list done, tip 4f0367a7 | F3 reset against a hung launcher, modifiers at a reset, late parent in xp, mc, construct |
-| render | 2: 10, 12; 3: 13; 5: GPU reset; list done, tip f1d005bb | aa99abed: its walk through the scene per frame only when the budget is short; c3498440, fb7e13ca, f1d005bb to read |
-| xp | 2: 9, dialogs; 3: five more; 6: eight | a title bar of the program's own does not move the window; endless redraw (P1) |
-| construct | 3: 44, C1, C2, C4, C5, 46; 4: C3, 47; 5: 9; dialogs, splash drafted | Mute, F8, F9, F11, hints |
-| services | 4 and 5: 57, 60, 56, 55, 54, 53, 58, 59, dot; list done, tip 67f51316e | to read first, nobody else did: e02bd3ed, 5562a90c, S1, S2, paperclip; sent: helper that ended, recording while muted |
-| ipc | 4: nine; 6: three | done but a second look |
-| session | 5: 7, 16, 61; 6: font, two more | F4, F5, F10 |
-| outputs | | read bbc36c801 |
-| clients | in wt/rev, not built: D, D2 | E |
-| text-size | design agreed: 100, 125, 150; no GSettings; scale on the root group, text sharp in the core (49 lines) | all |
-| space-two | steps 1 to 3 drafted, tip 7f42d7c8 | step 4 a window on each screen; merges swarm/construct when that is done; the burn on a change of screen is unproven |
+All drafts of the areas are on dev (groups 1 to 23) or left out for good. Open branches: `swarm/construct-back` (question 8 of the hand-over) and
+`swarm/render-sleep` (question 10); both wait for the owner, nobody works on them. What was found and not repaired: `findings/january.md`.
 
 On dev since 01:22 (12-31): groups 1 to 7 = **6832d8245**. **Group 8 = hold/g8 = 568e0b2b0**, on the session branch: input, xp, rest, desk-2, tiling-2, repairs of mine.
 **Group 9 = hold/g9b** on it: merges of construct-2, mc-2, space-two; the twelve link commits of clipboard; still to come: `asked_for` with the other screen (`/tmp/xr/link2.py`), text-size.
