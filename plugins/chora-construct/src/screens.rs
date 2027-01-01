@@ -270,7 +270,8 @@ impl Construct {
     /// The camera in use and the one of the screen `name` change their
     /// places; false when no camera rests there. The room that the person
     /// leaves shows as pictures before the space goes, and the pictures of
-    /// the other one go after it came, so no screen is ever empty.
+    /// the other one go after it came, so no screen is ever empty. No room
+    /// stays on a screen that another look claims.
     fn change_screens(&mut self, name: &str) -> Result<bool, ClientError> {
         let Some(used) = self.output.clone() else {
             return Ok(false);
@@ -304,6 +305,7 @@ impl Construct {
         self.build()?;
         self.regrab()?;
         self.draw_hints()?;
+        self.sync_rests()?;
         Ok(true)
     }
 }

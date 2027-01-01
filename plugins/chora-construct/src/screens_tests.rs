@@ -66,6 +66,26 @@ fn a_click_on_the_other_room_changes_the_two_cameras() {
     );
 }
 
+/// The screen that the person leaves belongs to mc: a room over it would
+/// hide the program that has the keyboard. It is back when mc goes.
+#[test]
+fn the_screen_of_another_look_gets_no_room_as_the_person_leaves_it() {
+    let (mut construct, core, _, _) = started("change-claimed", true);
+    construct.clients.insert("mc".into());
+    let claim = chora_scene::PropsUpdate {
+        claim: Some(Some([0.0, 0.0, 800.0, 600.0])),
+        ..chora_scene::PropsUpdate::default()
+    };
+    let root = crate::panes::create("mc", chora_scene::NodeKind::Group, "root", claim);
+    core.connect("mc").apply(vec![root]).unwrap();
+    click(&mut construct, FLOOR, 0.0);
+    assert_eq!(used(&construct), "two");
+    assert!(!has(&core.model(), ROOM_ONE), "the screen is mc's");
+    let name = "mc".to_owned();
+    (construct.event(Event::ClientDisconnected { name })).unwrap();
+    assert!(has(&core.model(), ROOM_ONE), "mc went");
+}
+
 #[test]
 fn a_click_on_a_picture_gives_its_window_the_keyboard() {
     let (mut construct, core, _, applied) = started("change-picture", true);
