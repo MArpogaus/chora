@@ -1,10 +1,13 @@
-# Hand-over, 3 January 2027 (draft of 12-31; numbers and films are filled in on 01-02)
+# Hand-over, 3 January 2027
 
 ## Where it stands
-- `dev`: groups of repairs from the review of 12-30 (65 faults) and from the test sessions, each through the whole CI. SHA on 01-02.
+- `dev` = d37cf5417: 33 groups of repairs from the review of 12-30 (65 faults) and from the test sessions, each through the whole CI.
+- Tested on the last code: one full local round (94 steps, five tours, none red), then only what the last three repairs can reach. Each look three hours in one piece at
+  1920x1200: 139,680 acts, no crash, no lost key, no lost window, no leak known (`reports/long-runs.md`; there on the code of the morning of 01-01).
+  Killed, frozen, full disk, broken settings, lock screen: 180 sessions and 18 logins, no window closed, no saved work lost. Screens that come and go: about 29 random walks.
 - Built on your word of 12-30: a second screen in construct and mc, all windows of construct at once (`Super+w`), the row "Text size", the
   four font files of mc in the package.
-- Long runs, package on a clean system, films: from the last code, on 01-02.
+- Package: PACKAGE. Films: FILMS.
 - Simulated users, last word of each: **xp** Rolf and Ben (two screens) yes; Agnes (10 years of Windows XP) not yet: `Win+L` does not lock; the newcomer Vera not
   yet, "but it is close": the first word after the start of Inkscape goes into its picture. **tiling** the same Ben yes, at the desk and with the laptop alone. Una yes, two half days with docking.
   Beatrix yes: her letter died as she undocked, and after the repair it lived through five times out and in ("if Writer dies at the dock once more, my yes is gone").
@@ -20,12 +23,13 @@
   Not yet in construct on 1920x1200, only for the ways by mouse (question 3).
 - Screens tried (headless): 1366x768 to 3840x2160, scale 1 to 2, text 100 to 150, two screens with different scales, docking: nothing cut or left out. Two
   faults of that round are repaired: the title of mc over its column, and Help of xp under the taskbar.
-- Install: Fedora 44 yes. Arch no: its libdisplay-info 0.4 is newer than what the graphics crate of chora takes (0.3).
-- Not tested by anyone: a real screen, a real graphics card, suspend, the microphone and brightness keys, a day of real work.
+- Install: Fedora 44 yes: install, update with the session open, downgrade, removal. An image-based Fedora 44 yes, in a virtual machine without SELinux. Arch no: its libdisplay-info 0.4 is newer than what the graphics crate of chora takes (0.3).
+- Not tested by anyone: secureblue itself, a real login screen, a real screen or cable, a real graphics card, suspend, the microphone and brightness keys, a day of real work.
 
 ## First: the ZBook
 1. Before the update: `cp -a ~/.config/chora ~/.config/chora-rc3`, then move `~/.config/chora/flavors` away. Remove mako if it is there only for chora.
-2. Package (Fedora 44): `dnf install` of the file is an update, `sudo dnf downgrade` goes back. From source, in the clone on `dev`: `git pull`; `mv vendor
+2. Package. On secureblue or another image-based system: `rpm-ostree install --uninstall=chora ./chora-NEW.rpm`, then reboot; `rpm-ostree rollback` goes back. A plain
+   install over the old one is refused there. On Fedora 44 with `dnf`: `sudo dnf install ./chora-NEW.rpm` updates, `sudo dnf downgrade` goes back. From source, in the clone on `dev`: `git pull`; `mv vendor
    vendor.old; mv .cargo/config.toml .cargo/config.toml.old`; in a Fedora 44 toolbox `sudo dnf install $(grep -vxE 'cargo|clippy|rust'
    dist/fedora-build-requires.txt)`; `cargo build --release`.
 3. In each look, hands off: `tests/live-check.py`. The four tables tell what is slow there.
@@ -43,7 +47,9 @@ Start with **tiling**: it has the shared window code and the most rounds of user
   tiling as a tag with a mark, in xp as a lit task button. Within the first second it takes the keyboard, so that you can type ahead into a terminal.
   Writer and Inkscape show a picture first: what you type in that moment, mostly one word, is lost; and when the picture stands 1 second or longer, the window after it takes the keyboard too (January, the plan is ready).
   If you waited, you get the window, however long it took. Go to a dialog of such a program and close it: you stay in that program. LibreOffice and Inkscape keep to it with each window; GIMP on a very slow start does not yet.
-- A file manager, an editor with a window and an agenda are not in the package: install them by hand.
+- A file manager, an editor with a window, a browser, a viewer for pictures and an agenda are not in the package: `docs/install.md` has one line that installs them.
+- A look that cannot start shows a black screen and no word why. Ctrl+Alt+F3, move `~/.config/chora` away, log in again. The last known way into it, one own style in the settings
+  of mc, is repaired; more such ways are being looked for.
 - Lock the screen: `Super+Shift+Escape` in every look. `Win+L` does nothing in xp; `bindings: {Super+l: lock}` in `chora-xp.yaml` makes it lock.
 - One keyboard layout for all keyboards; a change of it needs a new login.
 - Windows of GTK programs keep their own text size. `gsettings set org.gnome.desktop.interface text-scaling-factor 1.25` makes them larger, in every desktop of yours. xp speaks English in a German session.
@@ -83,11 +89,9 @@ On 01-03 they come as dialogs, a few at a time; this list is for reading up.
    The draft is ready on the branch `swarm/construct-back`; it does not go to `dev` before your yes. Its price: a terminal that runs `less` closes on a typed "q".
 9. Docked with the lid closed, all windows are on the monitor. The lid opens, and those that began on the laptop go back to it at once. Meant so, or only
    when a monitor comes back?
-
 10. The core could draw nothing while nothing changes: 2 to 7 % of a processor became 0.3 to 1.4 % here (`reports/design-sleep-at-rest.md`, branch `swarm/render-sleep`).
    The plan had left this out ("render on demand"), and work on the drawing waits for the numbers of the ZBook; the draft went beyond that, and nothing more
    happens on it. Try it on the ZBook in January if the live check shows a processor that is too busy at rest? Recommended: only then.
-
 11. Two looks, each on a screen of its own (`--output`), and one screen goes. Tiling gives its windows to the other look at once, and they stay there. xp and mc keep
    theirs: they are back in place when the screen is back, as after a monitor slept, but with the cable pulled for good they show nowhere. Like tiling, or as now? A draft for
    the first is ready (`tools/swarm/repair/question-11-cable.patch`). Recommended: in January a third way, they go to the other look and come home with the screen.
