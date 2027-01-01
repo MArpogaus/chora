@@ -1,0 +1,160 @@
+From d5ed940c5e20910f0be46dbae0a1f5f1e00b0abb Mon Sep 17 00:00:00 2001
+From: Marcel Arpogaus <38564291+MArpogaus@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 09:35:43 +0000
+Subject: [PATCH 1/2] fix(construct): a claim of before leaves no screen black
+
+One screen changed its size, and the others moved. A look that was
+busy right then still claimed the old place of its screen, where
+another screen was now. The construct took that one for taken and
+looked no more: it stayed black. After a change of the screens it
+now watches the claims of the others for a while.
+---
+ plugins/chora-construct/src/rest.rs       | 25 +++++++++++++++--
+ plugins/chora-construct/src/rest_tests.rs | 34 +++++++++++++++++++++++
+ 2 files changed, 56 insertions(+), 3 deletions(-)
+
+diff --git a/plugins/chora-construct/src/rest.rs b/plugins/chora-construct/src/rest.rs
+index 482d0acc3..ff1e766f4 100644
+--- a/plugins/chora-construct/src/rest.rs
++++ b/plugins/chora-construct/src/rest.rs
+@@ -380,7 +380,18 @@ impl Construct {
+                 self.build()?;
+             }
+         }
+-        self.sync_rests()
++        self.sync_rests()?;
++        self.watch_moved_claims();
++        Ok(())
++    }
++
++    /// The screens moved: a window manager that has one claims the old place
++    /// until it heard of it, which may be that of another screen now.
++    fn watch_moved_claims(&mut self) {
++        if !self.rests.taken.is_empty() {
++            let names = self.rests.claimants.iter().filter(|name| *name != NAME);
++            self.watch_claims(names.cloned().collect());
++        }
+     }
+
+     /// A screen went: when it was the one in use, the camera of the person
+@@ -399,7 +410,9 @@ impl Construct {
+                 self.build()?;
+             }
+         }
+-        self.sync_rests()
++        self.sync_rests()?;
++        self.watch_moved_claims();
++        Ok(())
+     }
+
+     /// The rooms that an earlier construct left go, on every screen: it may
+@@ -489,9 +502,15 @@ impl Construct {
+         let given_back = |o: &OutputInfo| !taken(&nodes, &self.clients, o);
+         if self.rests.list.iter().any(claimed) || self.rests.taken.iter().any(given_back) {
+             self.sync_rests()?;
++            if !self.manager_is_on_a_screen() {
++                let claimants = &self.rests.claimants;
++                self.rests
++                    .comers
++                    .retain(|name, _| !claimants.contains(name));
++            }
+         }
+         self.rests.comers.retain(|_, end| *end > now);
+-        let screens = self.rests.any() || self.manager_is_on_a_screen();
++        let screens = self.rests.any() || !self.rests.taken.is_empty();
+         self.rests.looks = (screens && !self.rests.comers.is_empty()).then(|| now + LOOKS);
+         Ok(())
+     }
+diff --git a/plugins/chora-construct/src/rest_tests.rs b/plugins/chora-construct/src/rest_tests.rs
+index 6292507b5..2bcd56ad2 100644
+--- a/plugins/chora-construct/src/rest_tests.rs
++++ b/plugins/chora-construct/src/rest_tests.rs
+@@ -293,6 +293,40 @@ fn a_restart_leaves_the_keyboard_with_another_look() {
+     }
+ }
+
++/// The first screen got smaller, and the other two moved. A window manager
++/// that was busy right then still claimed the place where its screen had
++/// been, which the third one had now: that one stayed black.
++#[test]
++fn a_screen_that_moves_under_an_old_claim_has_its_room() {
++    let (mut construct, core, screens, _) = started("rest-moved", true);
++    plug(&mut construct, &screens, screen("three", 1600));
++    construct.clients.insert("own".into());
++    claims(&core, "own");
++    construct.sync_rests().unwrap();
++    construct.rests.comers.clear();
++    construct.rests.looks = None;
++    let moved = |to: [i32; 2]| {
++        let mut listed = screens.lock().unwrap();
++        for (output, x) in listed.iter_mut().skip(1).zip(to) {
++            output.position[0] = x;
++        }
++        listed[1].clone()
++    };
++    let output = moved([0, 800]);
++    construct.event(Event::OutputChanged { output }).unwrap();
++    let three = "construct-rest-three-construct";
++    assert!(!has(&core.model(), three), "the old claim lies over it");
++    let claim = PropsUpdate {
++        claim: Some(Some([0.0, 0.0, 800.0, 600.0])),
++        ..PropsUpdate::default()
++    };
++    (core.connect("own").apply(vec![update("own", claim)])).unwrap();
++    construct.rests.looks = construct.rests.looks.map(|_| std::time::Instant::now());
++    construct.after_event().unwrap();
++    assert!(has(&core.model(), three), "its room is back");
++    assert!(!has(&core.model(), ROOM), "the other one is taken");
++}
++
+ /// A window manager leaves its screen free as it goes: with its claim,
+ /// which the core keeps for a while, with a claim that it gave up before,
+ /// and a known look also with one that came while another one had the
+--
+2.43.0
+
+
+From 4efbaa1270df65bbe27293d30e6e180e9252be35 Mon Sep 17 00:00:00 2001
+From: Marcel Arpogaus <38564291+MArpogaus@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 09:38:08 +0000
+Subject: [PATCH 2/2] test(construct): the old claim lies over both screens
+
+The test of the claim of before passed without its repair: another
+screen became free in it, and the construct looked again for that
+one. The old claim now lies over both screens, as in the walk.
+---
+ plugins/chora-construct/src/rest_tests.rs | 9 ++++-----
+ 1 file changed, 4 insertions(+), 5 deletions(-)
+
+diff --git a/plugins/chora-construct/src/rest_tests.rs b/plugins/chora-construct/src/rest_tests.rs
+index 2bcd56ad2..9c5b88873 100644
+--- a/plugins/chora-construct/src/rest_tests.rs
++++ b/plugins/chora-construct/src/rest_tests.rs
+@@ -303,8 +303,6 @@ fn a_screen_that_moves_under_an_old_claim_has_its_room() {
+     construct.clients.insert("own".into());
+     claims(&core, "own");
+     construct.sync_rests().unwrap();
+-    construct.rests.comers.clear();
+-    construct.rests.looks = None;
+     let moved = |to: [i32; 2]| {
+         let mut listed = screens.lock().unwrap();
+         for (output, x) in listed.iter_mut().skip(1).zip(to) {
+@@ -312,12 +310,13 @@ fn a_screen_that_moves_under_an_old_claim_has_its_room() {
+         }
+         listed[1].clone()
+     };
+-    let output = moved([0, 800]);
++    let output = moved([600, 1400]);
+     construct.event(Event::OutputChanged { output }).unwrap();
+     let three = "construct-rest-three-construct";
+-    assert!(!has(&core.model(), three), "the old claim lies over it");
++    let none = !has(&core.model(), three) && !has(&core.model(), ROOM);
++    assert!(none, "the old claim lies over both");
+     let claim = PropsUpdate {
+-        claim: Some(Some([0.0, 0.0, 800.0, 600.0])),
++        claim: Some(Some([600.0, 0.0, 800.0, 600.0])),
+         ..PropsUpdate::default()
+     };
+     (core.connect("own").apply(vec![update("own", claim)])).unwrap();
+--
+2.43.0

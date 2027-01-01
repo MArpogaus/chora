@@ -238,3 +238,5 @@ GIMP's splash (mc, construct): both ordered from the xp session for group 19.
   and Settings does not; Apps shows 9 of 17 and no sign of more; two windows beside the chat are about 350 px wide; with the cursor in the chat the coloured frame stays on the window (Rolf too).
 - mc (Paul, e85a696b6): letters typed on a page are gone without a sign, he noticed at his next look (a page takes no text, by design: say so once in the footer?); the notice of a late window
   goes after 10 s, and a click just then misses it (let it stay until the person was there or the window is gone); no two programs side by side; the footer shows "<- 8 Rent Book" while one is on 8.
+- construct, three screens: when the first screen changes its size and the look of another one is busy right then, a free screen can stay black (its old claim lies over two screens).
+  Only with a stand-in, 3 of 40; tiling and mc 0 of 40. Draft ready and tested: d5ed940c + 4efbaa12 on swarm/outputs-9 (asks for the claims every 100 ms for up to 10 s). Kept as `repair/january-old-claim.patch`.
