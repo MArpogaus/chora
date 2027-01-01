@@ -188,3 +188,5 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
   windows go with their last screen) read, NOT taken: nobody takes free windows when the screen is back (tiling too). Asked for that half by 15:00, else all of it in January.
 - 13:30: GROUP 29 = 0ea18b1a2 (hold/g29): only the tiling part of outputs-10 (b61e04a92): the windows of nobody come back with the screen. The part for xp and mc is question 11.
   The machine restarted at 13:14.
+- 14:05: dev = 0ea18b1a2 (GROUP 29: 25 CI checks, 23 local steps, live 24 of 24). GROUP 30 = 34a9f207b (hold/g30): xp misses the word that its cube is back (seed 853, outputs-11
+  d725644ea; 3 of 16 before, 0 of 48 after). Outputs reports the last walks by 18:00.
