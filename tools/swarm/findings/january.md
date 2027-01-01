@@ -210,3 +210,5 @@ GIMP's splash (mc, construct): both ordered from the xp session for group 19.
   aside" for a window of a start, asked at creation and at the first size, the window after a picture is never "not yet"; (c) the looks one by one, tiling first, each with foot
   typed ahead as the guard. Serves also the window that is created before the first key and shows after it.
 - construct, light theme: "Drop a window here" on a seat of a cylinder has a contrast of 4.44:1, the guide wants 4.5:1 (soak 5074, round 46).
+- Reads of the scene per event, the pattern that held construct up: `check_fill` (construct, cube/construct.rs, the whole scene after every event while a new cube waits for its first
+  picture) and `look_gone` (xp, startup.rs, `kind:group` at every client that goes).

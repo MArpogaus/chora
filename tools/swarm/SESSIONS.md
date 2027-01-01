@@ -90,6 +90,9 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - 19:40: GROUP 21 = d68ae4c43 on the session branch and hold/g21, six commits on 306167710: outputs-7 (2), tiling-7 (2), xp-8 (2: a menu opened after a start stays, 30 of 30
   against 0 of 30; LATE is 1 s, 240 of 240 live; 3 s stay after a picture that the person waited for). Conflict in xp's wm/tests_moved.rs: both tests stand. CI and the round
   (/tmp/xr/g21a.sh, then g21round.sh) run. xp and tiling rest. Then the SHA goes to programs-flat (A, B, Vera, Rolf), long-runs, clients.
+- 01-01 04:15: cause of the late window (construct session): with two screens construct read the whole scene for every client that left, each `choractl` too, so its queue grew by seconds;
+  since aa37b02aa, on dev. Repaired in c77821bca (before 4 gaps of 10 under load, after 0 of 6). zbus: 19 gates and xp e2e green in Fedora. GROUP 23 = c77821bca: CI runs, and
+  `/tmp/xr/g23b.sh` (18 gates around construct, 4 hotplug, its tour). Then to_dev.sh.
 - 01-01 03:55: CI of ea351be91: 24 of 25; red `matrix`, cell "mc construct key": the window came to construct 5-6 s after the key (16 CI runs green before; zbus does not run there).
   ORDER to construct: loop the cell on ea351be91 and 2da6acc5e, find what stands still, `swarm/construct-give`, first word 06:00. No dev before the cause is known or the limits of the search.
 - 01-01 03:40: CI of 73e332c5f red in `deny` alone: RUSTSEC-2026-0752 of today (deadlock of a D-Bus service in zbus 6.11; dev has it too). ea351be91 takes zbus 6.12 (chora-notify, 61 tests
