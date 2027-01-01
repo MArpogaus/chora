@@ -218,3 +218,4 @@ GIMP's splash (mc, construct): both ordered from the xp session for group 19.
   (`lifecycle.rs` `comes`: aside only with `in_use`). Paul lost a book that way in mc: the first space pressed the default button of the program that came. mc hears the keys of its pages and is
   repaired alone (swarm/mc-6); tiling and xp do not hear them. Plan: the core tells in `surface.created` when a key with a text last reached nobody (beside `pressed_ms`), the kit judges for all.
 - tiling, "Extra large": the target of chora's dots and cross reaches over the upper third of the program's own minimize and maximize buttons (1366x768, GTK header bar, 2 of 2). At 100 % they are clear.
+- Construct, a face: Super+T with a terminal that needs more than 1 s takes the keyboard, as xp hears nothing of that start (outputs, 01-01; foot is faster).
