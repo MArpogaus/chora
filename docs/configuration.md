@@ -400,7 +400,8 @@ A window can be on several tags, and an output can show several tags. A
 program that a binding or the program list starts opens its window on the
 tag that showed at that moment, also when the person goes on to another tag before it comes. When it
 comes a second or more after the start and the person went on in another window, it takes its place
-without the keyboard, covers no window that fills the screen, and has the mark of one that asks for attention. A
+without the keyboard, covers no window that fills the screen, and has the mark of one that asks for attention. The
+tiles and a maximized window stand beside the open chat; a fullscreen window fills the screen below it. A
 floating, maximized or fullscreen window leaves the tiles. A floating
 window that nobody placed stands in the centre, and each further one a step
 to the right and down. One that filled the screen has its size and its place again afterwards. It

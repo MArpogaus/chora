@@ -1,5 +1,5 @@
-//! The open helper panel at a side of an output: the tiles and the settings
-//! keep clear of it.
+//! The open helper panel at a side of an output: the tiles, a maximized
+//! window and the settings keep clear of it.
 
 use super::{Output, Rect, Wm, layout};
 
