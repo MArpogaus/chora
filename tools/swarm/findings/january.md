@@ -268,3 +268,9 @@ companion a session bus of its own (`dbus-run-session`).
 - At its start the construct takes screen 1 although another look claims it, until the person goes to screen 2.
 - mc dies while its key list or its settings are open over a program: after the start the page has the keyboard, not the program; the next word is lost, Return goes
   into the program. By reading: `note_keys()` (mc `screens.rs`, f9182756) notes the page although it only borrowed the keys for the list. Idea: note no page meanwhile.
+- **A look that dies at each start shows a black screen and no word why**, in all four; the service tries again for ever (seen in a login with the settings file that e9a109a52
+  repairs). Idea: after the third death in a minute the helper or the notices say which look, and where its log is.
+- mc: a screen goes while mc is dead, and its program is not in sight, the Agenda is (1 of 1). A font name of 5000 letters leaves the keyboard with a hidden page (3 of 3).
+- tiling in a login, once: a light wallpaper under a dark bar after 9 kills. Not seen again.
+- Not known: whether the terminal key says that `foot` is missing; no message was seen after 2 to 6 s.
+- End report: about 180 sessions and 18 logins, 4 reds, no window closed, no saved work lost. Most cases ran once for each look, so a rare race can be missed.
