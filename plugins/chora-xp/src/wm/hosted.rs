@@ -212,7 +212,9 @@ impl Wm {
     }
 
     /// A client went: when it hosted the faces, `chora-xp` goes flat on
-    /// the screens, and the windows of face `i` go to desktop `i`.
+    /// the screens, and the windows of face `i` go to desktop `i`. It notes
+    /// the cube first: each change of the outputs subscribes the events
+    /// again, and the host may be back before the last one.
     pub(super) fn host_gone(&mut self, name: &str) -> Vec<Command> {
         let known = self.host.take_if(|h| h.client == name);
         let silent = self.host.is_none() && self.ask_again.is_some();
@@ -230,6 +232,8 @@ impl Wm {
             self.host = Some(host);
             return Vec::new();
         }
+        let faces = host.faces.clone();
+        self.left = Some(host);
         self.rt
             .set_outputs(screens.iter().map(|o| o.name.clone()).collect());
         let mut commands = Vec::new();
@@ -237,13 +241,12 @@ impl Wm {
             commands.extend(self.output_changed(screen));
         }
         let screen = screens[0].name.clone();
-        for (face, output) in host.faces.iter().enumerate() {
+        for (face, output) in faces.iter().enumerate() {
             commands.extend(self.leave_output(output, Some((&screen, face))));
         }
         let shown = (self.focused.as_deref())
             .and_then(|s| self.index(s))
             .map_or(0, |i| self.windows[i].desktop);
-        self.left = Some(host);
         self.keys_wait = Some(Instant::now() + AWAY);
         commands.extend(self.after_move(shown));
         commands
@@ -657,6 +660,23 @@ mod tests {
         let _ = wm.ask_the_host_again(later);
         assert_eq!(wm.screens.names(), ["V-1", "V-2", "V-3", "V-4"]);
         assert!(wm.host.is_some() && wm.left.is_none());
+    }
+
+    /// Walk of 1-1: xp stood still for 2 s right as the construct started
+    /// again. It had stopped listening for the cube while it went to the
+    /// screens, missed the word that the cube was back, and stayed on the
+    /// screens over the windows of the room.
+    #[test]
+    fn xp_listens_for_the_cube_all_the_way_to_the_screens() {
+        let core = construct_core(0, true);
+        let mut wm = on_faces_of(&core, "host-gone-listens", false);
+        let heard = core
+            .record(|method, params| (method == "events.subscribe").then(|| params.to_string()));
+        let _ = wm.host_gone("construct");
+        assert_eq!(wm.screens.names(), ["X"]);
+        let heard = heard.lock().unwrap().clone();
+        let listens = |told: &String| told.contains(&cube::event("construct"));
+        assert!(!heard.is_empty() && heard.iter().all(listens), "{heard:?}");
     }
 
     /// The construct was busy as its cube opened, and died later. xp stayed
