@@ -4,7 +4,7 @@
 # usual umask 022. A 0755 one would be refused by chora (a directory that
 # others can write), and with it the shaders, the theme files and the
 # pids of the plugin. Fake choractl, chora-tiling and waybar stand in for
-# the programs.
+# the programs. helper.sh says the state of the helper alone in the short bar and beside a long name.
 #
 # It also runs the selftest of the clock bound (tests/clock-width.py, ti-37).
 #
@@ -74,6 +74,17 @@ mkdir "$work/flavors-shared"
 echo 'echo mic >"$(dirname "$0")/ran"' >"$work/flavors-shared/mic.sh"
 CHORA_FLAVOR_DIR=$copy CHORA_SHARED_DIR=$work/flavors-shared sh -c "$(sed -n 's|^ *"on-click-right": "\(.*mic\.sh.*\)"$|\1|p' "$copy/waybar/config.jsonc" | sed 's/\\"/"/g')"
 [ -e "$work/flavors-shared/ran" ] || fail "a right click on the helper of a copy of the flavor finds no mic.sh"
+
+helper_word() {
+    printf "#!/bin/sh\necho '%s'\n" "$1" >"$work/bin/chora-chat"
+    chmod +x "$work/bin/chora-chat"
+    shift
+    PATH=$work/bin:$PATH sh "$flavor/waybar/helper.sh" "$@" | jq -r .text
+}
+got="$(helper_word "atlas · question for you")/$(helper_word "atlas · question for you" short)"
+[ "$got" = "atlas · question for you/question for you" ] || fail "helper.sh: the short bar says only the state of the helper: $got"
+got="$(helper_word "researcher · question for you")/$(helper_word "No helper" short)"
+[ "$got" = "question for you/No helper" ] || fail "helper.sh: a long name pushes the last doors of the bar off the screen: $got"
 
 fresh_runtime run-german
 cat >"$work/bin/waybar" <<'FAKE'

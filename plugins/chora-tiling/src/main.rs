@@ -3959,8 +3959,11 @@ esac"#;
             names.retain(|n| !["custom/sep2", "network"].contains(&n.as_str()));
             assert_eq!(short[side], serde_json::json!(names));
         }
-        let layout = short["custom/layout"]["exec"].as_str();
-        assert!(layout.is_some_and(|exec| exec.ends_with("layout.sh\" short")));
+        for part in ["layout", "helper"] {
+            let exec = short[format!("custom/{part}")]["exec"].as_str();
+            let ends = format!("{part}.sh\" short");
+            assert!(exec.is_some_and(|exec| exec.ends_with(&ends)), "{part}");
+        }
     }
 
     /// What the panels that `waybar.sh` started one after the other read as

@@ -38,9 +38,10 @@
 # The bar and its text are as large as appearance.text_size of the system
 # settings says. Where the doors would not fit beside each other on the
 # narrowest output of tiling, also one that comes later, the bar is short: it
-# leaves out the month, which the tooltip of the clock has, the network and the
-# layout, of which it says only how many windows are hidden, and takes the
-# largest size that fits then (bar_form). The whole bar needs 1280 pixels at
+# leaves out the month, which the tooltip of the clock has, the network, the
+# name of the helper, of which it says only the state, and the layout, of which
+# it says only how many windows are hidden, and takes the largest size that
+# fits then (bar_form). The whole bar needs 1280 pixels at
 # 100 percent, and 1400 in German; the short one 1000, and 1030 in German, and
 # 55 more with a battery. The height and each length of the style are times
 # the percent, the hairlines stay, and the icons come from their large files
@@ -128,6 +129,7 @@ size_config() {
         '$height + {
             "modules-left": (["custom/apps", "custom/looks", "custom/sep1", "custom/tags"] + [range(1; 10) | "custom/tag\(.)"] + ["custom/layout"]),
             "custom/layout": {exec: "sh \"$CHORA_FLAVOR_DIR/waybar/layout.sh\" short"},
+            "custom/helper": {exec: "sh \"$CHORA_FLAVOR_DIR/waybar/helper.sh\" short"},
             "modules-right": ["custom/helper", "custom/volume", "battery", "tray", "custom/sep3", "custom/keys", "custom/settings", "custom/power"],
             clock: {format: (if $clock == {} then "{:L%a %d %H:%M}" else "{0:L%a %d} {0:%I:%M %p}" end)}
         }' ;;
