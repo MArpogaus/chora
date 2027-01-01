@@ -274,3 +274,11 @@ companion a session bus of its own (`dbus-run-session`).
 - tiling in a login, once: a light wallpaper under a dark bar after 9 kills. Not seen again.
 - Not known: whether the terminal key says that `foot` is missing; no message was seen after 2 to 6 s.
 - End report: about 180 sessions and 18 logins, 4 reds, no window closed, no saved work lost. Most cases ran once for each look, so a rare race can be missed.
+
+## Every valid setting alone (faults, 01-01, about 1950 files, each by a reload and by a fresh start)
+None kills a look or takes its keyboard. Every example of the docs is taken. What is left:
+- construct: the example with nested sessions in `docs/configuration.md` ("Window managers in panes") opens both windows, never in its panes, which wait for good (2 of 2).
+- tiling: `tags: 5` alone, or any number below 9, is refused (MOD+6 names no tag), and with it every setting of that file. The notice is clear; the docs only say "at most 16".
+  mc: the same with `presets:` without the preset `desk`. Idea: drop the keys that point nowhere, and say so.
+- construct with the assistant off: a word typed right after `Super+a` is lost (1 of 1).
+- Never tried: two keys together, `hud.yaml`, whether each value looks right.

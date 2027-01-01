@@ -50,7 +50,7 @@ Start with **tiling**: it has the shared window code and the most rounds of user
   If you waited, you get the window, however long it took. Go to a dialog of such a program and close it: you stay in that program. LibreOffice and Inkscape keep to it with each window; GIMP on a very slow start does not yet.
 - A file manager, an editor with a window, a browser, a viewer for pictures and an agenda are not in the package: `docs/install.md` has one line that installs them.
 - A look that cannot start shows a black screen and no word why. Ctrl+Alt+F3, move `~/.config/chora` away, log in again. The last known way into it, one own style in the settings
-  of mc, is repaired; more such ways are being looked for.
+  of mc, is repaired; about 1950 other valid files, each with one setting, start.
 - Lock the screen: `Super+Shift+Escape` in every look. `Win+L` does nothing in xp; `bindings: {Super+l: lock}` in `chora-xp.yaml` makes it lock.
 - One keyboard layout for all keyboards; a change of it needs a new login.
 - Windows of GTK programs keep their own text size. `gsettings set org.gnome.desktop.interface text-scaling-factor 1.25` makes them larger, in every desktop of yours. xp speaks English in a German session.

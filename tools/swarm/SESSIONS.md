@@ -209,3 +209,5 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - 21:42: dev = d37cf5417 (GROUP 33: 25 CI checks, 18 local steps). The package and the films are made from it.
 - 22:11: the own run of dev on d37cf5417: 51 of 51. Package 1.7509 built, updated, four starts. Films `wt/fix/target/take-33` (five, none red): 417 stills as in the take before
   but three of the construct (two better: the picture of the demo fills its window; one strip that had just faded). Out: faults, every key alone, until 01-02 08:00.
+- 22:16: faults has ended: about 1950 valid files, none kills a look (built on 4d9a6f414 + patch C, whose code equals e9a109a52). No swarm session works any more. d37cf5417 is what
+  the hand-over gives.

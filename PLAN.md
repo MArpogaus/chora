@@ -44,7 +44,7 @@ notes tight. Push back on contradictions.
 |---|---|
 | 12-30, 12-31 | swarm: repairs drafted, read, taken in small groups, each through the whole CI to dev. **Last draft of the first wave: 12-31 14:00 UTC** |
 | 01-01 | the three new things in; second wave of simulated users and real programs on the repaired code. **Last draft of all: 01-01 20:00 UTC**; after it only what loses work, windows, the keyboard or the session |
-| 01-02 | done 01-01 22:11: full round, CI, long runs, package, films, text (`reports/handover-01-03.md`). Left: report of faults (08:00), its repairs, then package again |
+| 01-02 | done 01-01 22:11: full round, CI, long runs, package, films, text (`reports/handover-01-03.md`). Left: the judge (04:38) and its points |
 | 01-03 | hand-over, nothing new |
 
 Dropped first if time runs short, in this order: hotplug outside tiling, simulated users for looks that did not change.
