@@ -14,8 +14,10 @@
 # The drop goes to the manager whose claim holds the point, so the pane is
 # dragged as soon as xp claims a face, while it still starts and answers no
 # call. The drop point is the middle of the face width and a quarter down it,
-# where the window fits whole; xp may still move the window, so it stands when
-# two looks 0.6 s apart agree.
+# where the window fits whole. xp first shows a window that it gets at a place
+# of its own, and moves it when the construct asks for that a moment later, so
+# the gate waits until the window stands at the wanted place, not only until
+# two looks agree.
 #
 # Both at scale 1 and at scale 2 (SIZES, default "1280x800 2560x1600@2"),
 # ROUNDS times each (default 1).
@@ -69,7 +71,7 @@ to=
 drop_pane() {
     until_ok 'test -n "$(box "construct-pane-$term")" && test -n "$(box construct-cube-face-0)"' 40 ||
         fail "stood back, the pane of $term or the front face do not show"
-    settled 'box construct-cube-face-0' 40
+    settled 'box construct-cube-face-0; box "construct-pane-$term"' 40
     read -r px py pw ph <<<"$(box "construct-pane-$term")"
     read -r fx fy fw fh <<<"$(box construct-cube-face-0)"
     to=${to:-[$((fx + fw / 2)),$((fy + fh / 4))]}
@@ -78,13 +80,16 @@ drop_pane() {
     until_ok 'probe | grep -q "^$term xp $front0 "' 120 ||
         fail "the pane dropped on the front face did not come to xp there: $(probe) (drag $from to $to) notices: $(notices)"
 }
-where() {
-    settled 'probe | grep "^$term "' 40
-    read -r _ _ _ wx wy ww wh <<<"$(probe | grep "^$term ")"
-}
 near() {
     local dx=$(($1 - $3)) dy=$(($2 - $4))
     [ "${dx#-}" -le "$5" ] && [ "${dy#-}" -le "$5" ]
+}
+look() { read -r _ _ _ wx wy ww wh <<<"$(probe | grep "^$term ")"; }
+stands_at() {
+    until_ok "look; near \"\$wx\" \"\$wy\" $1 $2 $3" 40 || return 1
+    settled 'probe | grep "^$term "' 40
+    look
+    near "$wx" "$wy" "$1" "$2" "$3"
 }
 pull_out() {
     key Super+Alt+4
@@ -93,8 +98,8 @@ pull_out() {
 
 until_ok 'ctl query "id:xp-desk-0" | jq -e "length > 0" >/dev/null' 100 || fail "xp claims no face: $(virtuals)"
 drop_pane
-where "rcrr11-1"
-dropped_x=$wx dropped_y=$wy
+settled 'probe | grep "^$term "' 40
+look
 read -r want_x want_y <<<"$(python3 -I - "$fx" "$fy" "$fw" "$fh" "${to//[\[\]]/}" "$ww" <<'PY'
 import sys
 fx, fy, fw, fh = map(float, sys.argv[1:5])
@@ -102,8 +107,9 @@ tx, ty = map(float, sys.argv[5].split(","))
 print(round((tx - fx) / fw * 1280 - float(sys.argv[6]) / 2), round((ty - fy) / fh * 800 - 12))
 PY
 )"
-near "$wx" "$wy" "$want_x" "$want_y" 8 ||
+stands_at "$want_x" "$want_y" 8 ||
     fail "rcrr11-1: the window dropped while xp starts is at $wx,$wy ${ww}x$wh, not at the drop point ($want_x,$want_y): $(probe)"
+dropped_x=$wx dropped_y=$wy
 ! notices | grep -q 'not onto that face' || fail "rcrr11-1: a window that lands at the drop is told '$(notices)'"
 ok "rcrr11-1: a window dropped while xp starts lands at the drop point: $wx,$wy (drop point $want_x,$want_y), nothing told"
 
@@ -111,15 +117,13 @@ until_ok 'test "$(call cube.list | jq -r .mode)" = use' 40 || fail "after the dr
 pull_out "put back"
 key Super+Alt+2
 until_ok 'probe | grep -q "^$term xp $front0 "' 80 || fail "Super+Alt+2 did not put the window back: $(probe), notices: $(notices)"
-where "put back"
-near "$wx" "$wy" "$dropped_x" "$dropped_y" 2 || fail "put back: the window returned to $wx,$wy, not to where it was, $dropped_x,$dropped_y"
+stands_at "$dropped_x" "$dropped_y" 2 || fail "put back: the window returned to $wx,$wy, not to where it was, $dropped_x,$dropped_y"
 ok "put back: the window returns to where it was: $wx,$wy (was $dropped_x,$dropped_y)"
 
 pull_out "settled drop"
 key Alt+Escape
 until_ok 'test "$(call cube.list | jq -r .mode)" = navigate' 40 || fail "Alt+Escape did not stand back"
 drop_pane
-where "settled drop"
-near "$wx" "$wy" "$dropped_x" "$dropped_y" 2 ||
+stands_at "$dropped_x" "$dropped_y" 2 ||
     fail "the same drop with xp settled is at $wx,$wy, but while xp starts at $dropped_x,$dropped_y"
 ok "a drop while xp starts lands where the same drop with xp settled does: $wx,$wy (was $dropped_x,$dropped_y)"
