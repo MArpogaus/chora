@@ -10,7 +10,7 @@ A guard runs in one or more places:
 |---|---|---|
 | `cargo fmt` | layout | pre-commit, CI |
 | `cargo clippy -- -D warnings` | the lints of `[workspace.lints]` and the limits of `clippy.toml` | pre-commit, merge gate `clippy`, CI |
-| `tools/clippy-ratchet` | every member inherits the workspace lints; a lint with debt gains no site | merge gate `ci-check` |
+| `tools/clippy-ratchet` | every member inherits the workspace lints; a lint with debt gains no site | merge gate `ci-check`, CI |
 | `tools/style-ratchet` | `test-mods`, `dup-windows`, `missing-docs` | pre-commit, merge gate `ratchets` and `ci-check` |
 | `tools/size-ratchet` | production lines of a file | pre-commit, merge gate `ratchets` and `ci-check` |
 | `tools/lint-ratchet` | `#[allow]` count, `#[allow]` without a reason, `eprintln!` | merge gate `ratchets` and `ci-check` |
