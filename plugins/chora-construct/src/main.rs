@@ -872,6 +872,9 @@ struct Construct {
     /// Whether a node of the construct had the keyboard last, as the core
     /// told: no window and no node of another client since.
     walk_had_keys: bool,
+    /// The construct starts while another look has the keyboard, and takes
+    /// it neither for the walk nor for the window that the camera is in.
+    keys_elsewhere: bool,
     /// The window manager of the window that had the keyboard last, if that
     /// is another client.
     keys_manager: Option<String>,
@@ -1017,6 +1020,7 @@ impl Construct {
             focus: chora_kit::wm::focus::Focus::default(),
             walk_keys: true,
             walk_had_keys: false,
+            keys_elsewhere: false,
             keys_manager: None,
             helper: chora_kit::helper::Helper::default(),
             book: chora_kit::wm::Book::new(NAME, false),

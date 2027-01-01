@@ -616,7 +616,8 @@ impl Construct {
                 plugin: None,
             }),
         };
-        let window = pane.window().map(focus::give);
+        let gives = pane.window().filter(|_| !self.keys_elsewhere);
+        let window = gives.map(focus::give);
         self.glide_to(to, ms, into);
         self.shape_flight(true);
         self.regrab()?;
@@ -732,7 +733,7 @@ impl Construct {
         };
         if self.help {
             self.help_back = Some(surface);
-        } else {
+        } else if !self.keys_elsewhere {
             commands.push(focus::give(surface));
         }
         self.rt.conn.apply(commands)?;

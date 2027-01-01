@@ -91,6 +91,7 @@ impl Construct {
     pub(crate) fn start(&mut self) -> Result<(), ClientError> {
         self.helper.ask(&mut self.rt.conn);
         let before = self.before()?;
+        self.keys_elsewhere = self.another_look_has_keys(before.cube.is_some())?;
         let left = self.rt.conn.query(&format!("id:{NAME}"))?.pop();
         let used = left.as_ref().and_then(|node| node.parent.clone());
         self.clear_the_room(left.is_some(), &before.windows)?;
@@ -123,13 +124,17 @@ impl Construct {
         }
         if let Some(host) = (self.cube.as_mut()).filter(|_| before.flown.is_none()) {
             host.owes_keys = true;
-            self.walk_had_keys = true;
+            self.walk_had_keys = !self.keys_elsewhere;
         }
         let free = self.rt.conn.query("kind:surface")?;
         self.adopt_free(free, &before)?;
         self.pane_input()?;
         self.hidden.retain(|s| !before.windows.contains(s));
         self.drop_the_kept()?;
+        if self.keys_elsewhere {
+            self.core_focus = self.focused_surface()?;
+            self.keys_elsewhere = false;
+        }
         let start = self.settings.value.start.clone();
         if !start.is_empty() {
             match file::dir().and_then(|d| file::load(&d, &start)) {
@@ -138,6 +143,22 @@ impl Construct {
             }
         }
         Ok(())
+    }
+
+    /// Whether the person writes in another look on a screen of its own, as
+    /// the construct starts beside it or starts again: it leaves them the
+    /// keyboard. The window manager of a cube that an earlier construct had,
+    /// `cube`, is no such look, also once that cube is gone.
+    fn another_look_has_keys(&mut self, cube: bool) -> Result<bool, ClientError> {
+        if self.overlay || !focus::held_by_another_look(&mut self.rt.conn, NAME)? {
+            return Ok(false);
+        }
+        let manager = self.face_manager();
+        if !self.has_keys(&format!("owner:{manager}"))? {
+            return Ok(true);
+        }
+        let left = chora_kit::cube::left(&mut self.rt.conn, &manager);
+        Ok(!cube && !left.is_ok_and(|left| left.is_some_and(|l| l.client == NAME)))
     }
 
     /// Takes the `windows` of an earlier construct out of its room, which
