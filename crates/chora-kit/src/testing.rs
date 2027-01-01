@@ -236,6 +236,13 @@ impl FakeCore {
         log
     }
 
+    /// Records each list of events that a plugin subscribes, as JSON: the
+    /// last one is what it listens for, and no other event reaches it.
+    #[must_use]
+    pub fn record_subscribed(&self) -> Log {
+        self.record(|method, params| (method == "events.subscribe").then(|| params.to_string()))
+    }
+
     /// Makes `activation.token` mint a new token on each call, as the
     /// core does for a plugin that holds an act.
     pub fn mint_tokens(&self) {

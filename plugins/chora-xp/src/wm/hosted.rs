@@ -670,8 +670,7 @@ mod tests {
     fn xp_listens_for_the_cube_all_the_way_to_the_screens() {
         let core = construct_core(0, true);
         let mut wm = on_faces_of(&core, "host-gone-listens", false);
-        let heard = core
-            .record(|method, params| (method == "events.subscribe").then(|| params.to_string()));
+        let heard = core.record_subscribed();
         let _ = wm.host_gone("construct");
         assert_eq!(wm.screens.names(), ["X"]);
         let heard = heard.lock().unwrap().clone();
