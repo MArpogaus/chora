@@ -87,7 +87,8 @@ rpm-ostree install ./chora-*.rpm
 systemctl reboot
 ```
 
-The layer takes effect after the reboot. To start chora as a uwsm session
+The layer takes effect after the reboot. A newer file needs
+[other steps](https://marpogaus.github.io/chora/install/#packages). To start chora as a uwsm session
 with the tiling flavor, choose "chora (uwsm)" on the login screen.
 
 uwsm is not in Fedora 44, and the "chora (uwsm)" session shows only when

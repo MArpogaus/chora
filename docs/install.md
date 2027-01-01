@@ -27,13 +27,26 @@ systemctl reboot
 Then log out. The login screen offers four sessions: "chora" is the tiling
 look, "chora (Windows XP)", "chora (mc)" and "chora (construct)" are the others.
 
-The same command with a newer file updates chora; log out and in to run it.
-`sudo dnf downgrade ./chora-OLD.rpm` goes back, `sudo dnf remove chora`
-removes it. In the home stay `~/.config/chora`, `~/.local/state/chora`, and of
+With `dnf` and `pacman`, the same command with a newer file updates chora; log
+out and in to run it. `sudo dnf downgrade ./chora-OLD.rpm` goes back,
+`sudo dnf remove chora` removes it. In the home stay `~/.config/chora`, `~/.local/state/chora`, and of
 the voice agent `~/.config/containers/systemd/` and
 `~/.config/systemd/user/graphical-session.target.wants/chora-voice.service`.
 Older versions brought `texlive-tex-gyre`, which chora needs no more:
 `sudo dnf remove texlive-tex-gyre`.
+
+On an image-based system, `rpm-ostree` notes each file that you layer, and an
+upgrade of the system leaves chora as it is. To update, take the old one out
+and put the new one in, then reboot once:
+
+```bash
+rpm-ostree uninstall chora
+rpm-ostree install ./chora-NEW.rpm
+systemctl reboot
+```
+
+`rpm-ostree rollback` and a reboot go back to the system before. The chora
+project has not tried these steps on such a system yet.
 
 The package installs the core `chora`, the tool `choractl`, the plugins
 and the session files. It also holds the voice agent `chora-voice` and
@@ -91,6 +104,8 @@ yourself:
 |---------|------------|
 | a file manager; xp starts `thunar` unless `file_manager` in `chora-xp.yaml` names another | My Documents, My Computer and `Super+e` of the xp look open nothing; a balloon says so |
 | a text editor with a window, for example `mousepad`; the setting `editor` of the xp look names another | Notepad of the xp look does not open; a balloon says so. It never opens a terminal editor by itself |
+| a web browser, for example `firefox` | a link opens nothing |
+| an image viewer, for example `ristretto`, and the program `file`, which a small system lacks | a picture does not open; without `file` it can open in the browser |
 | a polkit agent, for example `lxqt-policykit` or `mate-polkit` | no window asks for the password of an administrator: mounting an internal disk or installing a package from a window is refused. chora cannot see this and shows no notice |
 | `gnome-keyring` | Flatpak programs cannot keep their logins |
 | `wf-recorder` | the screen does not record; a notice says so |
@@ -110,11 +125,14 @@ them by hand on Arch Linux, or when you switched the recommended packages off:
 | `xdg-desktop-portal-wlr`, `xdg-desktop-portal-gtk` | no shared screen in a call, and no window to choose a file in Flatpak programs |
 
 ```bash
-sudo dnf install thunar mousepad lxqt-policykit gnome-keyring wf-recorder    # Fedora
-sudo pacman -S thunar mousepad lxqt-policykit gnome-keyring wf-recorder      # Arch Linux
+# Fedora
+sudo dnf install thunar mousepad firefox ristretto file lxqt-policykit gnome-keyring wf-recorder
+# Arch Linux
+sudo pacman -S thunar mousepad firefox ristretto file lxqt-policykit gnome-keyring wf-recorder
 ```
 
-A polkit agent starts at the next login.
+On an image-based system, `rpm-ostree install` takes the place of
+`sudo dnf install`. A polkit agent starts at the next login.
 
 ## Optional user import
 
@@ -147,6 +165,14 @@ PATH=$PWD/target/debug:$PATH chora -- chora-tiling
 
 Put the binaries on `PATH`. The plugins start programs with
 `choractl run`.
+
+To build the RPM, take a clone with its whole history:
+
+```bash
+sudo dnf install rpm-build $(cat dist/fedora-build-requires.txt)
+cargo install --locked cargo-generate-rpm
+dist/build-rpm.sh    # writes to target/rpm
+```
 
 ## Files that chora reads
 
