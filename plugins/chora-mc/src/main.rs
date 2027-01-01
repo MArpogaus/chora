@@ -371,7 +371,9 @@ struct Mc {
     /// Where an app that starts goes, by its activation token.
     starting: HashMap<String, Target>,
     /// When the person or mc started the programs, by their tokens.
-    starts: chora_kit::wm::Starts,
+    starts: chora_kit::wm::Starts<std::time::Instant>,
+    /// When a page heard the last letter that the person typed.
+    typed: Option<std::time::Instant>,
     /// The new window that comes late ([`Mc::comes_late`]).
     late: Option<String>,
     /// The app scenes that wait for their window, with the process of
@@ -635,6 +637,7 @@ impl Mc {
             pids: HashMap::new(),
             starting: HashMap::new(),
             starts: chora_kit::wm::Starts::default(),
+            typed: None,
             late: None,
             launched: Vec::new(),
             current: None,
@@ -890,10 +893,11 @@ impl Plugin for Mc {
                 modifiers,
                 node: _,
                 code: _,
-                text: _,
+                text,
                 injected,
             } => {
                 if self.by_person(injected) {
+                    self.note_typed(text.as_deref());
                     self.follow_person()?;
                 }
                 self.page_key(&key, &modifiers, injected);

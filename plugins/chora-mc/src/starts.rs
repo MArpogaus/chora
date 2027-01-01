@@ -13,18 +13,34 @@ impl Mc {
     /// The program list starts a program with this activation token.
     pub(crate) fn starts_here(&mut self, params: Value) -> Result<Value, RpcError> {
         let StartsHere { token } = runtime::params(params)?;
-        self.starts.note(&token, Instant::now(), ());
+        self.note_start(&token);
         Ok(Value::Null)
     }
 
+    /// A program with this activation token starts now.
+    pub(crate) fn note_start(&mut self, token: &str) {
+        let now = Instant::now();
+        self.starts.note(token, now, now);
+    }
+
+    /// A page heard a key. A letter or a digit leads nowhere there: the
+    /// person writes, wherever they look. The keys that mc acts on type
+    /// none, only Return and the space of the settings have a text at all.
+    pub(crate) fn note_typed(&mut self, text: Option<&str>) {
+        if text.is_some_and(|text| text.chars().any(char::is_alphanumeric)) {
+            self.typed = Some(Instant::now());
+        }
+    }
+
     /// Whether a new window comes late ([`Created::late`]) while the person
-    /// has the keyboard in a window: it gets its page, but neither the
-    /// keyboard nor the screen.
+    /// has the keyboard in a window, or typed on a page since its start: it
+    /// gets its page, but neither the keyboard nor the screen. A word that
+    /// goes on in it could answer its question unseen.
     pub(crate) fn comes_late(&mut self, new: &Created) -> bool {
         let start = self.starts.comes(new);
         let in_use = self.core_focus.is_some() || self.starts.in_use();
         let types = in_use && self.keys_node.is_none();
-        types && start.is_some_and(|(late, ())| late)
+        start.is_some_and(|(late, at)| late && (types || self.typed.is_some_and(|t| t > at)))
     }
 
     /// Says on which page the window that came late waits, once for a window

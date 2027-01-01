@@ -6,7 +6,7 @@ use chora_kit::{
     runtime::Plugin as _,
     testing::{FakeCore, created, created_asked, created_child, focus_changed, surface},
 };
-use chora_scene::{Event, SurfaceRequest};
+use chora_scene::{Event, SurfaceRequest, ipc::PressState};
 use serde_json::json;
 
 use crate::{Mc, config::Look, testing};
@@ -25,7 +25,7 @@ fn typing(tag: &str, ago: u64) -> (Mc, FakeCore) {
         .unwrap();
     mc.method(chora_kit::launcher::STARTS_HERE, json!({"token": "t1"}))
         .unwrap();
-    mc.starts.note("t1", start, ());
+    mc.starts.note("t1", start, start);
     surface(&core.model(), "slow");
     (mc, core)
 }
@@ -281,4 +281,47 @@ fn the_notice_of_a_window_goes_with_the_window() {
     let model = model.lock().unwrap();
     let closed = (model.called.iter()).find(|c| c["method"] == chora_kit::notice::CLOSE);
     assert_eq!(closed.unwrap()["params"]["id"], 4);
+}
+
+/// A person had turned from their letter to the list of the pages and wrote
+/// on. The rent book came in the middle of a word: a space answered its
+/// question, the next one pressed its button to save, and the rents were
+/// gone. Words on a page keep the page. The keys that mc acts on are no
+/// words, also those with a text, and a word from before the start says
+/// nothing of this one.
+#[test]
+fn a_late_window_leaves_the_page_where_the_person_types() {
+    for (tag, key, text, shows) in [
+        ("page-words", "r", Some("r"), false),
+        ("page-capital", "T", Some("T"), false),
+        ("page-before", "r", Some("r"), true),
+        ("page-scrolls", "Down", None, true),
+        ("page-return", "Return", Some("\r"), true),
+        ("page-settings", "space", Some(" "), true),
+    ] {
+        let (mut mc, core) = typing(tag, 12);
+        mc.turn(Look::Scene("overview".into()));
+        mc.event(focus_changed(None)).unwrap();
+        if tag == "page-settings" {
+            mc.rows_toggle().unwrap();
+        }
+        mc.event(Event::NodeKey {
+            node: crate::page_id("overview"),
+            key: key.into(),
+            code: 0,
+            state: PressState::Pressed,
+            modifiers: (key == "T").then(|| "Shift".into()).into_iter().collect(),
+            text: text.map(Into::into),
+            injected: false,
+        })
+        .unwrap();
+        if tag == "page-before" {
+            let long = Duration::from_secs(13);
+            mc.typed = mc.typed.and_then(|typed| typed.checked_sub(long));
+        }
+        mc.event(created("slow", None)).unwrap();
+        assert_eq!(has_keys(&core, "slow"), shows, "{tag}");
+        let page = mc.current.as_deref();
+        assert_eq!(page != Some("overview"), shows, "{tag}: {page:?}");
+    }
 }
