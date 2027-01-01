@@ -230,11 +230,14 @@ class Walk(soak.Soak):
         return sign.name
 
     def without_the_look(self, old):
-        """What is wrong with the desktop of a face that goes on without its cube: it is flat on the screens then."""
+        """What is wrong with the desktop of a face that goes on without its cube: it is flat on the screens then.
+
+        The core keeps what a look had for 10 s after it went, so that it can come back to it.
+        """
         look, first = self.look, self.first
         self.look, self.first = "xp", {pid: name for pid, name in first.items() if pid not in old}
         try:
-            self.wait_until(lambda: not self.faults(), 8 * SLOW)
+            self.wait_until(lambda: not self.faults(), 12 * SLOW)
             return [f"without {look}: {line}" for line in self.faults()]
         finally:
             self.look, self.first = look, first
@@ -369,13 +372,14 @@ class Walk(soak.Soak):
         return wrong
 
     def unreachable(self, shot):
-        """The windows that a look with all of them in sight says it shows, and that a person cannot take hold of."""
+        """The windows that a look with all of them in sight says it shows, and that a person cannot take hold of, by the title bar neither."""
         if self.look not in ALL_SHOW:
             return []
         wrong, nodes, sizes = [], shot.by_id(), {o["name"]: o["size"] for o in shot.outputs}
         for window in (shot.states[self.look] or {}).get("windows") or []:
-            rects = nodes.get(window.get("surface"), {}).get("rects") or {}
-            if window.get("shown") and not any(name in sizes and in_reach(rect, sizes[name]) for name, rect in rects.items()):
+            surface = window.get("surface")
+            holds = [pair for node in (surface, f"xp-title-{surface}") for pair in (nodes.get(node, {}).get("rects") or {}).items()]
+            if window.get("shown") and not any(name in sizes and in_reach(rect, sizes[name]) for name, rect in holds):
                 wrong.append("a window that shows is out of reach")
         return wrong
 

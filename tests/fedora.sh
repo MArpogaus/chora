@@ -7,7 +7,8 @@
 # Usage: tests/fedora.sh cargo build --workspace
 #        tests/fedora.sh env BIN=$PWD/target/debug bash tests/gate-tiling-audit.sh
 #        tests/fedora.sh --remove
-# CHORA_ENGINE names the program for containers.
+# CHORA_ENGINE names the program for containers. The screens of several
+# programs need more shared memory than the 64 MB that a container has.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 name=chora-fedora
@@ -24,7 +25,7 @@ if [ -z "$("$engine" ps -q --filter "name=^$name\$")" ]; then
     common=$(cd "$repo" && cd "$(git rev-parse --git-common-dir)" && pwd)
     mounts=(-v "$repo:$repo" -v "${CARGO_HOME:-$HOME/.cargo}/registry:/root/.cargo/registry")
     [[ $common == "$repo"/* ]] || mounts+=(-v "$common:$common")
-    "$engine" run -d --init --name "$name" --privileged --network host --security-opt label=disable "${mounts[@]}" \
+    "$engine" run -d --init --name "$name" --privileged --shm-size=1g --network host --security-opt label=disable "${mounts[@]}" \
         -e https_proxy -e http_proxy -e no_proxy "$image" tail -f /dev/null >/dev/null
     [ -z "${CHORA_CA:-}" ] || {
         "$engine" cp "$CHORA_CA" "$name:/etc/pki/ca-trust/source/anchors/extra.pem"

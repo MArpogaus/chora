@@ -35,6 +35,16 @@ class WalkTest(unittest.TestCase):
         self.assertFalse(walk.in_reach([-380, 10, 400, 200], [1280, 800]))
         self.assertFalse(walk.in_reach([100, 795, 400, 200], [1280, 800]))
 
+    def test_a_low_window_is_in_reach_by_its_title_bar(self):
+        def said(title_x):
+            nodes = {"s1": {"rects": {"A": [10, 50, 400, 1]}}, "xp-title-s1": {"rects": {"A": [title_x, 20, 400, 30]}}}
+            shot = mock.Mock(outputs=[{"name": "A", "size": [1280, 800]}], states={"xp": {"windows": [{"surface": "s1", "shown": True}]}})
+            shot.by_id.return_value = nodes
+            return walk.Walk.unreachable(mock.Mock(look="xp"), shot)
+
+        self.assertEqual(said(10), [])
+        self.assertEqual(said(1270), ["a window that shows is out of reach"])
+
     def test_the_field_of_the_chat_has_the_keyboard_and_is_no_node(self):
         bare = walk.harness.Snapshot(states={"construct": {}}, nodes=[], toplevels=set(), colours={}, wallpaper=set(), clients=set())
         one = mock.Mock(look="construct", writes=False, apps={"a": {"surface": "s1", "file": pathlib.Path("/nowhere")}})
