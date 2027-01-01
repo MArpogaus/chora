@@ -14,7 +14,7 @@
   **construct** Hanna yes with a small reservation, Tomas and Mira not yet, with two screens "close". **mc** Paul yes, before
   anyone told him that his account book had lost four lines: a late program took the words he typed on its page. Repaired on 01-01, he has not tried it again. Vera (67) yes, Karl yes, the newcomer Vera not yet (agenda, mail). Each is one simulated day, not a week.
 - Two persons with weak eyes chose the text size themselves. Yes in xp ("Extra large"), in mc on 1920x1200, and with "Large" in tiling, construct and mc on
-  1366x768. With "Extra large" on 1366x768 yes in mc, in tiling not yet: a hidden window left no sign on the bar (repaired on 01-01, the next try is asked for).
+  1366x768. With "Extra large" on 1366x768 yes in mc, in tiling not yet: the open chat lay over a maximized window (repaired on 01-01, as her two reasons before it; the next try is asked for).
   Not yet in construct on 1920x1200, only for the ways by mouse (question 3).
 - Screens tried (headless): 1366x768 to 3840x2160, scale 1 to 2, text 100 to 150, two screens with different scales, docking: nothing cut or left out. Two
   faults of that round are repaired: the title of mc over its column, and Help of xp under the taskbar.

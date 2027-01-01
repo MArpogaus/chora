@@ -228,3 +228,7 @@ GIMP's splash (mc, construct): both ordered from the xp session for group 19.
   window that it does not have yet, kept for a short time), 40 to 60 lines and a sentence in api.md. Beside it: `placed_back` in the construct drops the error of `place_on`, `put_in_face` tells it.
 - Construct, a drop onto a face: `place_on` waits 2 s for the answer of xp; a later answer counts as a refusal, and the notice says "XP took the window but not onto that face: socket: Resource temporarily
   unavailable", though xp moves it a moment later. Seen once in 7 loaded rounds (construct, 01-01). A late answer is no refusal, and the text of a socket error belongs in no notice.
+- construct: the words of the top bar over a bright face have 4.9 to 5.4:1 instead of the 7:1 of our guide (2 of about 1100 rounds of long-runs). Rule 19 of
+  `docs/construct-style.md` (the tint rises to 0.84 over a bright place within 240 ms) is not built. Small form: `strong: true` in `doors.rs draw`, but then the bar is darker everywhere: a question of looks.
+- construct beside mc on another screen: as a cube closes, a window of a face can go to mc instead of the room (the construct's own try is refused in the log); nothing was lost in the one case seen (outputs).
+- tiling: on the tile of Firefox the buttons of chora cover a strip at the top of its × (13 %) and of its tab search (17 %); both middles are free (scale).
