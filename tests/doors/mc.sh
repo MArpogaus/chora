@@ -183,7 +183,7 @@ cell_helper_key() {
     until_ok chat_open 20 && chat_close
 }
 cell_helper_door() {
-    shows "Idle" || return 1
+    until_ok 'shows "Idle"' 6 || return 1
     click_text "Chat with a helper ..."
     until_ok chat_open 20 && chat_close
 }
