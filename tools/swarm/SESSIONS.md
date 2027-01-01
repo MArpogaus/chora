@@ -182,5 +182,5 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - 09:20: dev = e85a696b6, its own run 51 of 51. mc: Paul YES after the repair (110 acts, files compared with the keys); machine: 80 late windows, 3505 keys, 0 reached a program. mc rests.
 - 09:39: GROUP 28 = e2181b083 (hold/g28): a start of the construct leaves the keyboard with another look (outputs-9 e8298a040). d5ed940c and 4efbaa12 wait for January.
   The machine restarted at 09:21: dockerd and chora-fedora started again.
-- 11:1x: GROUP 28 = ad1062052: CI on e2181b083 was red twice. tour-handover: both looks said that they hold the keyboard when xp had it with its bare desktop (repaired: 8cb33bba7,
+- 10:36: dev = ad1062052 (GROUP 28): CI on e2181b083 was red twice. tour-handover: both looks said that they hold the keyboard when xp had it with its bare desktop (repaired: 8cb33bba7,
   CI green); doors mc helper-door: the cell looked once, right after a chat closed, 2 of 19 red on a busy machine (waits up to 3 s now; the word comes at the second look).
