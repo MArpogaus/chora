@@ -266,3 +266,5 @@ companion a session bus of its own (`dbus-run-session`).
   one screen). Not taken on 01-01: it changes each start of mc for a case that no session starts by default.
 - mc that never comes back: after 14 s its window is with xp, and takes the keyboard from the window in use.
 - At its start the construct takes screen 1 although another look claims it, until the person goes to screen 2.
+- mc dies while its key list or its settings are open over a program: after the start the page has the keyboard, not the program; the next word is lost, Return goes
+  into the program. By reading: `note_keys()` (mc `screens.rs`, f9182756) notes the page although it only borrowed the keys for the list. Idea: note no page meanwhile.
