@@ -226,3 +226,5 @@ GIMP's splash (mc, construct): both ordered from the xp session for group 19.
 - **A window that goes back into a face of the cube flashes at xp's own first place** (construct, 01-01): give, xp shows it at its cascade place, `window.move` comes 60 ms later, right place after 0.06 to
   0.13 s, under load up to 0.5 s. Nothing is lost; it made gate-construct-drop red once (the gate waits for the place now). Repair: xp takes the place before the window comes (`window.move` for a
   window that it does not have yet, kept for a short time), 40 to 60 lines and a sentence in api.md. Beside it: `placed_back` in the construct drops the error of `place_on`, `put_in_face` tells it.
+- Construct, a drop onto a face: `place_on` waits 2 s for the answer of xp; a later answer counts as a refusal, and the notice says "XP took the window but not onto that face: socket: Resource temporarily
+  unavailable", though xp moves it a moment later. Seen once in 7 loaded rounds (construct, 01-01). A late answer is no refusal, and the text of a socket error belongs in no notice.
