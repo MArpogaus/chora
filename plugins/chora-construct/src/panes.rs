@@ -467,6 +467,9 @@ impl Construct {
         match self.rt.conn.query(&format!("id:{NAME}"))?.first() {
             None => {
                 commands = space_nodes(&self.fog_shader, &root);
+                if self.keys_elsewhere {
+                    commands.retain(|c| !matches!(c, Command::FocusNode { .. }));
+                }
                 commands.push(below);
                 self.walk_keys = true;
                 if !self.glass.plain {

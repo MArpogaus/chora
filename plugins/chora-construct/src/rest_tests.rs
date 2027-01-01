@@ -239,6 +239,60 @@ fn a_screen_that_a_look_gives_back_has_its_room() {
     assert!(has(&core.model(), ROOM), "the room is back");
 }
 
+/// The person wrote in mc on the second screen when the construct on the
+/// first one started again: it took the keyboard, and their words walked
+/// them through the room.
+#[test]
+fn a_restart_leaves_the_keyboard_with_another_look() {
+    for (case, inside, theirs) in [
+        ("walk", false, Some("mc")),
+        ("inside", true, Some("mc")),
+        ("beside-xp", false, Some("xp")),
+        ("own", false, None),
+    ] {
+        let (mut construct, core, _, _) = started(&format!("keys-{case}"), true);
+        chora_kit::testing::surface(&core.model(), "s1");
+        let opens = chora_kit::testing::created("s1", None);
+        construct.event(opens).unwrap();
+        if inside {
+            construct.fly_in(0).unwrap();
+            construct.land_now().unwrap();
+        }
+        if let Some(look) = theirs {
+            claims(&core, look);
+            chora_kit::testing::surface(&core.model(), "letter");
+            let attach = Command::Attach {
+                surface: "letter".into(),
+                parent: look.into(),
+            };
+            let focus = vec![
+                attach,
+                Command::FocusNode { node: None },
+                chora_kit::wm::focus::give("letter"),
+            ];
+            core.connect(look).apply(focus).unwrap();
+        }
+        drop(construct);
+        let asked = core.model().lock().unwrap().focuses.len();
+        let mut again = on(&core, &format!("keys-again-{case}"));
+        again.start().unwrap();
+        assert_eq!(again.inside().is_some(), inside, "{case}");
+        let model = core.model();
+        let model = model.lock().unwrap();
+        let has = (model.scene.focused_surface(), model.scene.focused_node());
+        let wanted = if theirs.is_some() {
+            (Some("letter"), None)
+        } else {
+            (None, Some(crate::LOOK))
+        };
+        assert_eq!(has, wanted, "{case}");
+        assert!(
+            theirs.is_none() || model.focuses.len() == asked,
+            "{case}: nor for a moment"
+        );
+    }
+}
+
 /// A window manager leaves its screen free as it goes: with its claim,
 /// which the core keeps for a while, with a claim that it gave up before,
 /// and a known look also with one that came while another one had the
