@@ -232,3 +232,5 @@ GIMP's splash (mc, construct): both ordered from the xp session for group 19.
   `docs/construct-style.md` (the tint rises to 0.84 over a bright place within 240 ms) is not built. Small form: `strong: true` in `doors.rs draw`, but then the bar is darker everywhere: a question of looks.
 - construct beside mc on another screen: as a cube closes, a window of a face can go to mc instead of the room (the construct's own try is refused in the log); nothing was lost in the one case seen (outputs).
 - tiling: on the tile of Firefox the buttons of chora cover a strip at the top of its × (13 %) and of its tab search (17 %); both middles are free (scale).
+- tiling, unexplained: in the film of 01-01 05:37 a click on Apps and a word one second later lost three letters ("fro"). Not seen again in the same film at 08:15, the tours of
+  groups 25 and 26, nor in 18 measured opens: 50 to 105 ms after the key or the click, cold or warm disk cache, at most 214 ms with six busy processes. Look at what else ran if it comes back.
