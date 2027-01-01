@@ -250,3 +250,12 @@ Seeds replay with `tests/walk.py LOOK --seed N`. Without `--output` nothing was 
 - Only with a second look and `--output`: xp dies under a person on its desktop and nobody has the keyboard (851; how long is not measured); `Super+Alt+4` beside tiling after a start
   picture, and the next words reach nobody (901, cause not looked for); a click on the bare desktop of mc or tiling leaves the keyboard with the walk of the construct.
 - Never tried: a real screen or cable, a monitor that sleeps, mc with its screen removed and added again.
+
+## Last installation from nothing (01-01, 9cac437ac)
+Install, update with the session open, downgrade, removal and all four looks: right. "Firefox is already running" was the test rig: `tests/persona/session.sh` gives each
+companion a session bus of its own (`dbus-run-session`).
+- xp: for a file that no program opens, say "No program opens this picture" as `open.sh` does, instead of "ended without a window". The Log Off box does not warn that unsaved
+  work is lost; the menu of tiling does.
+- construct: a picture opened from a terminal in full view stands beside it unseen, with no sign until `Alt+Esc` (seen once).
+- Without the program `file` a picture opens in the browser; `file` could go into `recommends` of the RPM.
+- Never tried: `rpm-ostree` (the ZBook has it), a real login screen, a GPU, suspend, Arch.
