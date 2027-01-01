@@ -191,3 +191,4 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - 14:05: dev = 0ea18b1a2 (GROUP 29: 25 CI checks, 23 local steps, live 24 of 24). GROUP 30 = 34a9f207b (hold/g30): xp misses the word that its cube is back (seed 853, outputs-11
   d725644ea; 3 of 16 before, 0 of 48 after). Outputs reports the last walks by 18:00.
 - 14:36: dev = 9cac437ac (GROUP 30: 25 CI checks, all local steps).
+- 14:50: outputs has ended (report in `findings/january.md`); everything of it is taken, a question (11) or January. Still out: long-runs, about 18:15.

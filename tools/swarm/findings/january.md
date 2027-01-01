@@ -240,3 +240,13 @@ GIMP's splash (mc, construct): both ordered from the xp session for group 19.
   goes after 10 s, and a click just then misses it (let it stay until the person was there or the window is gone); no two programs side by side; the footer shows "<- 8 Rent Book" while one is on 8.
 - construct, three screens: when the first screen changes its size and the look of another one is busy right then, a free screen can stay black (its old claim lies over two screens).
   Only with a stand-in, 3 of 40; tiling and mc 0 of 40. Draft ready and tested: d5ed940c + 4efbaa12 on swarm/outputs-9 (asks for the claims every 100 ms for up to 10 s). Kept as `repair/january-old-claim.patch`.
+
+## Screens come and go: end report of outputs (01-01, builds ad1062052 to d725644e, about 29 walks, 15,700 steps)
+Seeds replay with `tests/walk.py LOOK --seed N`. Without `--output` nothing was lost for good, except seed 853 (repaired, 34a9f207b).
+- construct 701, 703: a turn to portrait leaves the window one types in out of sight. 953, 804: `Super+Alt+4` does nothing after a restart of the construct. 850: a late window on the
+  cylinder turns it while the person types in a seat. 300: `Super+T` in a face with a terminal slower than 1 s. 500: the construct flies into a window that a dead guest gave back.
+  601, 800: the window of a face goes to mc or tiling as the cube closes. 900: a give to xp is refused while xp has no claim; the window stays.
+- xp 301: a window can shrink to 1 px.
+- Only with a second look and `--output`: xp dies under a person on its desktop and nobody has the keyboard (851; how long is not measured); `Super+Alt+4` beside tiling after a start
+  picture, and the next words reach nobody (901, cause not looked for); a click on the bare desktop of mc or tiling leaves the keyboard with the walk of the construct.
+- Never tried: a real screen or cable, a monitor that sleeps, mc with its screen removed and added again.
