@@ -61,6 +61,8 @@ pub(crate) struct Rests {
     comers: BTreeMap<String, Instant>,
     /// The clients that held a claim when the construct looked last.
     claimants: BTreeSet<String>,
+    /// The screens that they had then.
+    taken: Vec<OutputInfo>,
     looks: Option<Instant>,
     /// The press on a resting room, and the change of the screen in use
     /// that waits for the camera (`screens`).
@@ -288,10 +290,7 @@ impl Construct {
             return Ok(());
         }
         let had = self.rests.any();
-        let nodes = self.rt.conn.query("*")?;
-        others.retain(|o| !taken(&nodes, &self.clients, o));
-        let claims = nodes.iter().filter(|n| n.props.claim.is_some());
-        self.rests.claimants = claims.filter_map(|n| n.owner.clone()).collect();
+        let others = self.free_of(others)?;
         let stays = |rest: &Rest| others.iter().any(|o| o.name == rest.output.name);
         let gone = self.rests.list.iter().filter(|rest| !stays(rest));
         for name in gone.map(|r| r.output.name.clone()).collect::<Vec<_>>() {
@@ -304,7 +303,7 @@ impl Construct {
                 self.end_rest(rest)?;
             }
         }
-        let mut new = false;
+        let mut new = self.manager_is_on_a_screen();
         for output in others {
             let [w, h] = output.size.map(f64::from);
             if self.rests.shows(&output.name) {
@@ -335,6 +334,23 @@ impl Construct {
             self.regrab()?;
         }
         self.draw_rests()
+    }
+
+    /// The `screens` that no other window manager has, and notes who has one.
+    fn free_of(&mut self, screens: Vec<OutputInfo>) -> Result<Vec<OutputInfo>, ClientError> {
+        let nodes = self.rt.conn.query("*")?;
+        let claims = nodes.iter().filter(|n| n.props.claim.is_some());
+        self.rests.claimants = claims.filter_map(|n| n.owner.clone()).collect();
+        let (held, free) = (screens.into_iter()).partition(|o| taken(&nodes, &self.clients, o));
+        self.rests.taken = held;
+        Ok(free)
+    }
+
+    /// Whether the window manager of the faces still has a screen: it was
+    /// there while no construct ran, and goes back to the faces.
+    pub(crate) fn manager_is_on_a_screen(&self) -> bool {
+        let manager = || self.rests.claimants.contains(&self.face_manager());
+        self.cube.is_some() && !self.rests.taken.is_empty() && manager()
     }
 
     /// The screen of a resting camera is as `output` says now.
@@ -453,22 +469,30 @@ impl Construct {
         self.rests.looks = (!self.rests.comers.is_empty()).then_some(now);
     }
 
-    /// Looks whether one of the watched clients claims a screen by now.
+    /// Looks whether one of the watched clients claims a screen by now, or
+    /// gave one back, as the `xp` of a cube that was on the screens while no
+    /// construct ran.
     pub(crate) fn watch_comers(&mut self) -> Result<(), ClientError> {
         let now = Instant::now();
         if self.rests.looks.is_none_or(|at| at > now) {
             return Ok(());
         }
         let mut nodes = Vec::new();
-        for name in self.rests.comers.keys() {
+        let claimants = (self.rests.claimants.iter()).filter(|_| !self.rests.taken.is_empty());
+        for name in claimants
+            .chain(self.rests.comers.keys())
+            .collect::<BTreeSet<_>>()
+        {
             nodes.extend(self.rt.conn.query(&format!("owner:{name}"))?);
         }
         let claimed = |rest: &Rest| taken(&nodes, &self.clients, &rest.output);
-        if self.rests.list.iter().any(claimed) {
+        let given_back = |o: &OutputInfo| !taken(&nodes, &self.clients, o);
+        if self.rests.list.iter().any(claimed) || self.rests.taken.iter().any(given_back) {
             self.sync_rests()?;
         }
         self.rests.comers.retain(|_, end| *end > now);
-        self.rests.looks = (self.rests.any() && !self.rests.comers.is_empty()).then(|| now + LOOKS);
+        let screens = self.rests.any() || self.manager_is_on_a_screen();
+        self.rests.looks = (screens && !self.rests.comers.is_empty()).then(|| now + LOOKS);
         Ok(())
     }
 
