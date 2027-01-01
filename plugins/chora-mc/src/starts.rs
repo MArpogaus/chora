@@ -3,18 +3,11 @@
 
 use std::time::Instant;
 
-use chora_kit::{runtime, wm::Created, words::Language};
+use chora_kit::{launcher::StartsHere, runtime, wm::Created, words::Language};
 use chora_scene::ipc::RpcError;
 use serde_json::Value;
 
 use crate::{Mc, agent::Push};
-
-/// The parameters of `starts_here`.
-#[derive(serde::Deserialize)]
-struct StartsHere {
-    /// The activation token of the start.
-    token: String,
-}
 
 impl Mc {
     /// The program list starts a program with this activation token.

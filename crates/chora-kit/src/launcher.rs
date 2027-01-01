@@ -604,6 +604,14 @@ pub struct Tiling<'a> {
 /// The method of a look that takes the activation `token` of a start.
 pub const STARTS_HERE: &str = "starts_here";
 
+/// The parameters of [`STARTS_HERE`].
+#[derive(Debug, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct StartsHere {
+    /// The activation token of the start.
+    pub token: String,
+}
+
 /// How long the look has to take the token; the program starts anyway.
 const TOLD_WITHIN: Duration = Duration::from_millis(500);
 
@@ -612,7 +620,9 @@ fn tell_start(conn: &mut Conn, client: &str, token: &str) {
     let call = MethodCall {
         client: client.to_owned(),
         method: STARTS_HERE.to_owned(),
-        params: serde_json::json!({ "token": token }),
+        params: serde_json::json!(StartsHere {
+            token: token.to_owned()
+        }),
     };
     let told: Result<serde_json::Value, _> = conn.call_within("methods.call", call, TOLD_WITHIN);
     if let Err(err) = told {

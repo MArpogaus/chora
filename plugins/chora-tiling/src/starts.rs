@@ -8,13 +8,6 @@ use chora_scene::Event;
 
 use crate::Tiling;
 
-/// The parameters of `starts_here`.
-#[derive(serde::Deserialize)]
-pub(crate) struct StartsHere {
-    /// The activation token of the start.
-    pub(crate) token: String,
-}
-
 impl Tiling {
     /// The window that comes with `token` belongs to the tag that shows
     /// now.

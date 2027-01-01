@@ -767,12 +767,6 @@ struct TurnTo {
     desktop: usize,
 }
 
-/// Parameters of `xp.starts_here`.
-#[derive(Deserialize)]
-struct StartsHere {
-    token: String,
-}
-
 /// Parses the method and the parameters of a `method.called` event.
 fn parse_call(method: &str, params: Value) -> Result<Call, RpcError> {
     Ok(match method {
@@ -790,7 +784,7 @@ fn parse_call(method: &str, params: Value) -> Result<Call, RpcError> {
         },
         "restart" => Call::Restart,
         chora_kit::launcher::STARTS_HERE => Call::StartsHere {
-            token: parse::<StartsHere>(params)?.token,
+            token: parse::<chora_kit::launcher::StartsHere>(params)?.token,
         },
         chora_desk::talk::TOPIC => Call::Desk(parse(params)?),
         chora_panel::talk::TOPIC => Call::Panel(parse(params)?),

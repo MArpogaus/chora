@@ -9,13 +9,6 @@ pub(crate) struct Named {
     pub(crate) name: String,
 }
 
-/// Parameters of `starts_here`: the activation token of the program.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct StartsHere {
-    pub(crate) token: String,
-}
-
 /// Parameters of `pane.fly`: the pane, and the time of the flight in
 /// milliseconds, `FLY_MS` when none.
 #[derive(Deserialize)]
