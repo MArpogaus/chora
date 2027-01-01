@@ -88,6 +88,11 @@ On 01-03 they come as dialogs, a few at a time; this list is for reading up.
    The plan had left this out ("render on demand"), and work on the drawing waits for the numbers of the ZBook; the draft went beyond that, and nothing more
    happens on it. Try it on the ZBook in January if the live check shows a processor that is too busy at rest? Recommended: only then.
 
+11. Two looks, each on a screen of its own (`--output`), and one screen goes. Tiling gives its windows to the other look at once, and they stay there. xp and mc keep
+   theirs: they are back in place when the screen is back, as after a monitor slept, but with the cable pulled for good they show nowhere. Like tiling, or as now? A draft for
+   the first is ready (`tools/swarm/repair/question-11-cable.patch`). Recommended: in January a third way, they go to the other look and come home with the screen.
+   Who runs one look on all screens never meets this.
+
 ## January, in this order
 1. What the four tables of the ZBook show as slow.
 2. Text typed while a program starts goes to its window, if step 4 on the ZBook loses letters (`reports/design-typed-at-a-start.md`).

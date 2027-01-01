@@ -186,3 +186,5 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
   CI green); doors mc helper-door: the cell looked once, right after a chat closed, 2 of 19 red on a busy machine (waits up to 3 s now; the word comes at the second look).
 - 11:55: dev = ad1062052, its own run 51 of 51; package 1.7501 built from it: update and start of the four looks fine. outputs-10 7cbaa89c3 (xp and mc with `--output` let their
   windows go with their last screen) read, NOT taken: nobody takes free windows when the screen is back (tiling too). Asked for that half by 15:00, else all of it in January.
+- 13:30: GROUP 29 = 0ea18b1a2 (hold/g29): only the tiling part of outputs-10 (b61e04a92): the windows of nobody come back with the screen. The part for xp and mc is question 11.
+  The machine restarted at 13:14.

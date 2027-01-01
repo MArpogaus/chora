@@ -1,0 +1,468 @@
+diff --git a/crates/chora-kit/src/wm/focus.rs b/crates/chora-kit/src/wm/focus.rs
+index 57415270b..8bc0aa4a1 100644
+--- a/crates/chora-kit/src/wm/focus.rs
++++ b/crates/chora-kit/src/wm/focus.rs
+@@ -11,7 +11,7 @@
+ use super::{Why, state};
+ use crate::conn::Conn;
+ use chora_scene::{
+-    Command, Event, Node,
++    Command, Event, Node, PropsUpdate,
+     ipc::{ClientError, Filter, Query},
+ };
+
+@@ -24,6 +24,23 @@ pub fn release() -> Command {
+     Command::Focus { surface: None }
+ }
+
++/// The commands of the look `name` that has no screen any more: it holds
++/// neither the keyboard nor a claim, so a new screen in its place is free
++/// for another look.
++#[must_use]
++pub fn withdrawn(name: &str) -> Vec<Command> {
++    vec![
++        Command::FocusNode { node: None },
++        Command::Update {
++            id: name.into(),
++            props: PropsUpdate {
++                claim: Some(None),
++                ..PropsUpdate::default()
++            },
++        },
++    ]
++}
++
+ /// The command that gives the keyboard to the window `surface`, for a
+ /// client that keeps no [`Focus`] (a look keeps one and sends
+ /// [`Focus::to`]).
+diff --git a/docs/configuration.md b/docs/configuration.md
+index d4231ddc2..e4ca2ff55 100644
+--- a/docs/configuration.md
++++ b/docs/configuration.md
+@@ -621,7 +621,8 @@ It leaves a new window that the core reserves for another client to that
+ client. When the last of its `--output` outputs goes, it gives its
+ windows away, and another window manager adopts them. When one of its
+ outputs comes back, it takes new windows again, and the old ones that
+-nobody adopted. Next to `chora-xp`,
++nobody adopted. So do `chora-xp` and `chora-mc --manage-windows`. Next
++to `chora-xp`,
+ tiling needs `modifier: Super`: with `Alt`, tiling grabs Alt+Space for
+ its launcher, and the system menu of XP does not open.
+
+diff --git a/plugins/chora-mc/src/lifecycle.rs b/plugins/chora-mc/src/lifecycle.rs
+index 36acb9792..f6db268a7 100644
+--- a/plugins/chora-mc/src/lifecycle.rs
++++ b/plugins/chora-mc/src/lifecycle.rs
+@@ -262,7 +262,11 @@ impl Mc {
+     /// events would adopt them a second time.
+     pub(crate) fn start(&mut self, methods: Vec<ExportMethod>) -> Result<(), ClientError> {
+         let voice = self.helper.asked(&mut self.rt.conn);
+-        self.output = self.rt.outputs()?.into_iter().next();
++        let outputs = self.rt.outputs()?;
++        for output in &outputs {
++            self.book.set_output(&output.name);
++        }
++        self.output = outputs.into_iter().next();
+         self.first_screens()?;
+         let kept: Vec<Value> = self
+             .rt
+diff --git a/plugins/chora-mc/src/main.rs b/plugins/chora-mc/src/main.rs
+index dcaa2ec79..654a1a83e 100644
+--- a/plugins/chora-mc/src/main.rs
++++ b/plugins/chora-mc/src/main.rs
+@@ -610,6 +610,7 @@ impl Mc {
+         dir: PathBuf,
+         [shader, blur]: [PathBuf; 2],
+     ) -> Self {
++        let book = chora_kit::wm::Book::new(NAME, rt.filters());
+         let scenes = scene::load(&dir);
+         let mut mc = Self {
+             rt,
+@@ -631,7 +632,7 @@ impl Mc {
+             waits: BTreeMap::new(),
+             over: BTreeSet::new(),
+             full: BTreeSet::new(),
+-            book: chora_kit::wm::Book::new(NAME, false),
++            book,
+             transient: BTreeSet::new(),
+             programs: chora_kit::xdg::data_dirs(),
+             pids: HashMap::new(),
+diff --git a/plugins/chora-mc/src/manage.rs b/plugins/chora-mc/src/manage.rs
+index 69c673d5f..f371d9cd6 100644
+--- a/plugins/chora-mc/src/manage.rs
++++ b/plugins/chora-mc/src/manage.rs
+@@ -119,8 +119,12 @@ impl Mc {
+     }
+
+     /// Shows the numbers of the order now: in each head, in the running
+-    /// head and in the overview, all in one go.
++    /// head and in the overview, all in one go. Without a screen nothing
++    /// shows, and the next build writes them.
+     pub fn renumber(&mut self) -> Result<(), ClientError> {
++        if self.output.is_none() {
++            return Ok(());
++        }
+         if let Some(panel) = self.overview_panel()
+             && let Err(err) = self.replace_panel(OVERVIEW, &panel, false)
+         {
+diff --git a/plugins/chora-mc/src/methods.rs b/plugins/chora-mc/src/methods.rs
+index 72953d4ef..0ada01f7d 100644
+--- a/plugins/chora-mc/src/methods.rs
++++ b/plugins/chora-mc/src/methods.rs
+@@ -539,7 +539,11 @@ impl Mc {
+         if self.helper.hear_asking(event, &mut self.rt.conn) {
+             self.rows_hear()?;
+         }
+-        if chora_kit::wm::Book::hears(event) {
++        let screens = matches!(
++            event,
++            chora_scene::Event::OutputChanged { .. } | chora_scene::Event::OutputRemoved { .. }
++        );
++        if chora_kit::wm::Book::hears(event) && !screens {
+             self.lifecycle(event)?;
+         }
+         let focus = self.focus.hear(event);
+diff --git a/plugins/chora-mc/src/screens.rs b/plugins/chora-mc/src/screens.rs
+index 9f41924f6..aae154e1b 100644
+--- a/plugins/chora-mc/src/screens.rs
++++ b/plugins/chora-mc/src/screens.rs
+@@ -9,9 +9,9 @@
+
+ use std::collections::{BTreeMap, HashMap};
+
+-use chora_kit::wm::focus::{Holder, held_by_another_look};
++use chora_kit::wm::focus::{Holder, held_by_another_look, withdrawn};
+ use chora_scene::{
+-    Command, Node, OutputInfo, PropsUpdate, ROOT, claimant_at,
++    Command, Event, Node, OutputInfo, PropsUpdate, ROOT, claimant_at,
+     ipc::{ClientError, RpcError},
+ };
+
+@@ -839,6 +839,7 @@ impl Mc {
+     /// An output came or changed: only its own pages are built again.
+     pub(crate) fn output_changed(&mut self, output: OutputInfo) -> Result<(), ClientError> {
+         let name = output.name.clone();
++        let free = self.book.output_back(&name, &mut self.rt.conn)?;
+         if self.output.is_none() {
+             let page = self.last_pages.get(&name);
+             let page = page.filter(|page| self.scenes.contains_key(*page));
+@@ -846,7 +847,12 @@ impl Mc {
+             self.first_main.get_or_insert(name);
+             self.output = Some(output);
+             self.build()?;
+-            return self.sync_screens();
++            self.sync_screens()?;
++            free.iter().try_for_each(|event| self.lifecycle(event))?;
++            if self.current.is_none() {
++                self.show(&self.after(""), false)?;
++            }
++            return Ok(());
+         }
+         let main = self.main_output().is_some_and(|o| o.name == name);
+         let hand = self.output.iter_mut();
+@@ -883,8 +889,9 @@ impl Mc {
+     }
+
+     /// An output is gone. The next one that stays takes the scenes of the
+-    /// only one (W11). An mc of certain screens claims none without them:
+-    /// another look may have the one that comes to the same place.
++    /// only one (W11). An mc of certain screens lets its windows go without
++    /// them, so that another look shows them, and claims none: another look
++    /// may have the one that comes to the same place.
+     pub(crate) fn output_left(&mut self, gone: &str) -> Result<(), ClientError> {
+         if !self.screens().any(|(output, _)| output.name == gone) {
+             return Ok(());
+@@ -898,15 +905,11 @@ impl Mc {
+                 return self.build();
+             }
+             if self.manage_windows && self.rt.filters() {
+-                return self.apply(vec![Command::Update {
+-                    id: NAME.into(),
+-                    props: PropsUpdate {
+-                        claim: Some(None),
+-                        ..PropsUpdate::default()
+-                    },
+-                }]);
++                self.current = None;
++                self.apply(withdrawn(NAME))?;
+             }
+-            return Ok(());
++            let name = gone.to_owned();
++            return self.lifecycle(&Event::OutputRemoved { name });
+         }
+         self.drop_screen(gone)
+     }
+diff --git a/plugins/chora-mc/src/screens/tests.rs b/plugins/chora-mc/src/screens/tests.rs
+index e83498d60..7357253f1 100644
+--- a/plugins/chora-mc/src/screens/tests.rs
++++ b/plugins/chora-mc/src/screens/tests.rs
+@@ -890,6 +890,46 @@ fn an_mc_of_one_screen_claims_nothing_without_it() {
+     assert!(claims(), "it is back");
+ }
+
++/// The windows were on the screen of an mc beside the construct as its cable
++/// was pulled: mc kept them with the keyboard, and they showed nowhere. They
++/// are free now for the look that has a screen, and come back with the screen
++/// of mc when nobody took them.
++#[test]
++fn an_mc_of_one_screen_lets_its_windows_go_with_it() {
++    for certain in [true, false] {
++        let (mut mc, core, desk) = two(&format!("windows-gone-{certain}"));
++        desk.unplug(&mut mc, "side");
++        if certain {
++            mc.rt.set_outputs(vec!["test".into()]);
++            mc.book = chora_kit::wm::Book::new(NAME, true);
++            mc.book.set_output("test");
++        }
++        let all = ["s1", "s2", "s3"];
++        for id in all {
++            opens(&mut mc, &core, id);
++        }
++        let has = |mc: &Mc| all.map(|id| mc.windows.values().any(|s| s == id));
++        let own = mc.output.clone().unwrap();
++        desk.unplug(&mut mc, "test");
++        let model = core.model();
++        let owner = |id: &str| {
++            let node = model.lock().unwrap().scene.node(id).cloned();
++            node.unwrap().owner
++        };
++        assert_eq!(all.map(|s| owner(s).is_none()), [certain; 3]);
++        assert_eq!(has(&mc), [!certain; 3]);
++        let keys = model.lock().unwrap().scene.focused_node().is_some();
++        assert!(!certain || !keys, "mc holds the keyboard");
++        if certain {
++            let mut model = model.lock().unwrap();
++            model.scene.reserve("s2", Some("construct"));
++        }
++        desk.plug(&mut mc, own);
++        assert_eq!(has(&mc), [true, !certain, true], "its screen is back");
++        assert!(mc.current.is_some(), "a page shows");
++    }
++}
++
+ /// The person wrote in the construct on their first screen when mc on the
+ /// second one crashed: mc came back and took the keyboard, and the rest of
+ /// their words went nowhere.
+diff --git a/plugins/chora-xp/src/wm/dispatch.rs b/plugins/chora-xp/src/wm/dispatch.rs
+index eb44f3c64..570fd0559 100644
+--- a/plugins/chora-xp/src/wm/dispatch.rs
++++ b/plugins/chora-xp/src/wm/dispatch.rs
+@@ -109,7 +109,10 @@ impl Wm {
+             Event::PointerScroll { node, dy, .. } => self.scrolled(&node, dy), // injected: an injected wheel scrolls Help like a hand does
+             Event::OutputChanged { output } => {
+                 let output = without_reserve(&self.reserved, output);
+-                [self.rescale()?, self.output_changed(&output)].concat()
++                let free = self.book.output_back(&output.name, &mut self.rt.conn)?;
++                let commands = [self.rescale()?, self.output_changed(&output)].concat();
++                self.apply(commands)?;
++                return free.iter().try_for_each(|event| self.window_left(event));
+             }
+             Event::OutputRemoved { name } => [self.rescale()?, self.output_removed(&name)].concat(),
+             Event::InputUngrabbed { binding } => self.ungrabbed(&binding),
+diff --git a/plugins/chora-xp/src/wm/lifecycle.rs b/plugins/chora-xp/src/wm/lifecycle.rs
+index f8e58dbbc..75db11800 100644
+--- a/plugins/chora-xp/src/wm/lifecycle.rs
++++ b/plugins/chora-xp/src/wm/lifecycle.rs
+@@ -539,6 +539,66 @@ mod tests {
+         (core, xp)
+     }
+
++    /// The window was on the screen of an xp beside the construct as its
++    /// cable was pulled: xp kept it with the keyboard, and it showed nowhere.
++    /// It is free now for the look that has a screen, and comes back with the
++    /// screen of xp when nobody took it. An xp of all screens
++    /// has none for a moment only, and keeps its windows.
++    #[test]
++    fn an_xp_of_one_screen_lets_its_windows_go_with_it() {
++        for certain in [true, false] {
++            let core = FakeCore::start().selecting();
++            let output = chora_kit::testing::output("X");
++            core.outputs(serde_json::json!([output]));
++            let mut xp = wm_on_kit_core(&core, &format!("screen-gone-{certain}"));
++            let name = output.name.clone();
++            if certain {
++                xp.book =
++                    chora_kit::wm::Book::new(NAME, true).with_groups(crate::decoration::GROUP);
++                xp.book.set_output(&name);
++            }
++            let all = ["s1", "s2", "s3"];
++            for id in all {
++                surface(&core.model(), id);
++                xp.event(created(id, None)).unwrap();
++            }
++            xp.event(Event::OutputRemoved { name }).unwrap();
++            {
++                let model = core.model();
++                let mut model = model.lock().unwrap();
++                let node = |id: &str| model.scene.node(id).cloned().unwrap();
++                assert_eq!(all.map(|id| node(id).owner.is_none()), [certain; 3]);
++                assert_eq!(node(NAME).props.claim.is_none(), certain);
++                assert!(!certain || model.scene.focused_node().is_none());
++                if certain {
++                    model.scene.reserve("s2", Some("construct"));
++                }
++            }
++            assert_eq!(xp.windows.is_empty(), certain);
++            xp.event(Event::OutputChanged { output }).unwrap();
++            let has = all.map(|id| xp.windows.iter().any(|w| w.surface == id));
++            assert_eq!(has, [true, !certain, true], "its screen is back");
++        }
++    }
++
++    /// The screen of an xp beside another look went, and nobody has the
++    /// keyboard: xp, which shows nowhere, leaves it alone.
++    #[test]
++    fn an_xp_without_a_screen_asks_for_no_keyboard() {
++        let core = FakeCore::start().selecting();
++        let mut xp = wm_on_kit_core(&core, "no-screen-no-keys");
++        let mut asks = |certain| {
++            xp.book = chora_kit::wm::Book::new(NAME, certain);
++            xp.focused = None;
++            let asks = matches!(xp.desktop_keys(), Command::FocusNode { node: Some(_) });
++            let says = xp.state().unwrap()["focus"]["holder"] == NAME;
++            assert_eq!(asks, says);
++            asks
++        };
++        assert!(asks(false), "the desktop has it on a screen");
++        assert!(!asks(true));
++    }
++
+     /// The person wrote in the construct on their first screen when xp on the
+     /// second one crashed: xp came back and gave the keyboard to a window of
+     /// its own, and the rest of their words went into it.
+diff --git a/plugins/chora-xp/src/wm/output.rs b/plugins/chora-xp/src/wm/output.rs
+index d3923054c..e80f82337 100644
+--- a/plugins/chora-xp/src/wm/output.rs
++++ b/plugins/chora-xp/src/wm/output.rs
+@@ -1,10 +1,11 @@
+ //! Outputs coming, changing and going, and the windows that follow them.
+
+-use chora_kit::wm::lodging::Lodging;
++use chora_kit::wm::{focus::withdrawn, lodging::Lodging};
+
+ use super::{
+-    Command, OutputInfo, Rect, Screen, Window, Wm, decoration::Frame, moved, screen, window,
++    Command, NAME, OutputInfo, Rect, Screen, Window, Wm, decoration::Frame, moved, screen, window,
+ };
++use chora_scene::Event;
+
+ /// The place and the client size that a window takes later, moved into an
+ /// area as [`window::inside`] moves a frame. `percent` is the size of its
+@@ -232,6 +233,7 @@ impl Wm {
+                 Lodging::lodge(&mut w.away, seat, &now, spot);
+             }
+             commands.extend(self.claim());
++            commands.extend(self.leave_the_last_screen(name));
+             if self.screens.is_empty() && self.host.is_some() {
+                 self.done = true;
+             }
+@@ -240,6 +242,23 @@ impl Wm {
+         commands
+     }
+
++    /// An xp of certain screens has none any more: it lets its windows go, so
++    /// that another look shows them, and holds neither a claim nor the
++    /// keyboard.
++    fn leave_the_last_screen(&mut self, gone: &str) -> Vec<Command> {
++        let name = gone.to_owned();
++        let left = self.window_left(&Event::OutputRemoved { name });
++        if let Err(err) = left {
++            crate::log::log_warn!("the windows of {gone}: {err}");
++        }
++        if !self.book.released() {
++            return Vec::new();
++        }
++        self.focused = None;
++        self.desk.focused = false;
++        withdrawn(NAME)
++    }
++
+     /// Moves the windows of a removed output to the area of another one, to
+     /// the same place, as far as their title bars fit.
+     fn move_windows(&mut self, windows: &[usize], from: Rect, target: Rect) -> Vec<Command> {
+diff --git a/plugins/chora-xp/src/wm/press.rs b/plugins/chora-xp/src/wm/press.rs
+index 44980672e..cdc397488 100644
+--- a/plugins/chora-xp/src/wm/press.rs
++++ b/plugins/chora-xp/src/wm/press.rs
+@@ -330,9 +330,10 @@ impl Wm {
+     /// the focused window gets it. A window of another window manager
+     /// with the focus keeps it, so that one look holds the keys (I3), and
+     /// so does a node of another client (rcf-9): xp's none releases only
+-    /// a node of xp.
++    /// a node of xp. Without a screen of its own xp takes none.
+     pub(super) fn desktop_keys(&self) -> Command {
+-        let desktop = self.focused.is_none() && !self.focus_away() && !self.node_away();
++        let away = self.focus_away() || self.node_away() || self.book.released();
++        let desktop = self.focused.is_none() && !away;
+         Command::FocusNode {
+             node: desktop.then(|| {
+                 (self.panels.last()).map_or_else(|| KEYS.into(), |panel| panel.window_ref().group())
+diff --git a/plugins/chora-xp/src/wm/startup.rs b/plugins/chora-xp/src/wm/startup.rs
+index 5dd5e362c..97c561db3 100644
+--- a/plugins/chora-xp/src/wm/startup.rs
++++ b/plugins/chora-xp/src/wm/startup.rs
+@@ -2,7 +2,7 @@
+
+ use chora_kit::{
+     part::Host,
+-    wm::{Created, focus::held_by_another_look},
++    wm::{Book, Created, focus::held_by_another_look},
+ };
+
+ use super::windows::cube_off_of;
+@@ -21,6 +21,19 @@ pub(super) struct Parts {
+     panel: Host<chora_panel::talk::State>,
+ }
+
++/// The book of xp. One of certain screens lets its windows go when the last
++/// of them goes, so that another look shows them; one on the faces of a cube
++/// keeps them, as it goes to the screens when its host ends.
++fn book(rt: &mut Runtime<KeyAction>) -> Result<Book, ClientError> {
++    let outputs = rt.outputs()?;
++    let screens = rt.filters() && !cube_off_of(outputs.iter().map(|o| o.is_virtual == Some(true)));
++    let mut book = Book::new(NAME, screens).with_groups(decoration::GROUP);
++    for output in &outputs {
++        book.set_output(&output.name);
++    }
++    Ok(book)
++}
++
+ impl Parts {
+     /// The programs with the pictures of a theme.
+     fn of(theme: &Theme) -> Self {
+@@ -60,12 +73,13 @@ impl Wm {
+     /// As [`Self::start`], on a runtime that is connected already.
+     #[allow(clippy::too_many_lines, reason = "one line per field of the plugin")]
+     pub(super) fn start_on(
+-        rt: Runtime<KeyAction>,
++        mut rt: Runtime<KeyAction>,
+         parts: Parts,
+         theme: Theme,
+         settings: settings::File<Config>,
+         slow: f64,
+     ) -> Result<Self, ClientError> {
++        let book = book(&mut rt)?;
+         let mut methods = METHODS.map(ExportMethod::from).to_vec();
+         methods.push(give::method());
+         methods.push(move_method());
+@@ -141,7 +155,7 @@ impl Wm {
+             cube_grab: None,
+             kept: HashMap::new(),
+             written: super::restart::Model::default(),
+-            book: chora_kit::wm::Book::new(NAME, false).with_groups(decoration::GROUP),
++            book,
+             launches: Launches::new(),
+             notepad,
+             volume: None,
+diff --git a/plugins/chora-xp/src/wm/state.rs b/plugins/chora-xp/src/wm/state.rs
+index 3cf14286b..dd99aa829 100644
+--- a/plugins/chora-xp/src/wm/state.rs
++++ b/plugins/chora-xp/src/wm/state.rs
+@@ -64,6 +64,7 @@ impl Wm {
+                 || (!self.node_away()
+                     && !self.focus_away()
+                     && !self.cube_off()
++                    && !self.book.released()
+                     && !self.joined()) =>
+             {
+                 Focus {
