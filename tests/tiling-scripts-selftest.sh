@@ -4,7 +4,7 @@
 # usual umask 022. A 0755 one would be refused by chora (a directory that
 # others can write), and with it the shaders, the theme files and the
 # pids of the plugin. Fake choractl, chora-tiling and waybar stand in for
-# the programs. helper.sh says the state of the helper alone in the short bar and beside a long name.
+# the programs. helper.sh leaves out the name of the helper when the word is long.
 #
 # It also runs the selftest of the clock bound (tests/clock-width.py, ti-37).
 #
@@ -82,9 +82,9 @@ helper_word() {
     PATH=$work/bin:$PATH sh "$flavor/waybar/helper.sh" "$@" | jq -r .text
 }
 got="$(helper_word "atlas · question for you")/$(helper_word "atlas · question for you" short)"
-[ "$got" = "atlas · question for you/question for you" ] || fail "helper.sh: the short bar says only the state of the helper: $got"
-got="$(helper_word "researcher · question for you")/$(helper_word "No helper" short)"
-[ "$got" = "question for you/No helper" ] || fail "helper.sh: a long name pushes the last doors of the bar off the screen: $got"
+[ "$got" = "atlas · question for you/question for you" ] || fail "helper.sh: the short bar says only the long state of the helper: $got"
+got="$(helper_word "researcher · question for you")/$(helper_word "atlas · listening" short)/$(helper_word "No helper" short)"
+[ "$got" = "question for you/atlas · listening/No helper" ] || fail "helper.sh: a long name pushes the last doors of the bar off the screen: $got"
 
 fresh_runtime run-german
 cat >"$work/bin/waybar" <<'FAKE'

@@ -39,9 +39,9 @@
 # settings says. Where the doors would not fit beside each other on the
 # narrowest output of tiling, also one that comes later, the bar is short: it
 # leaves out the month, which the tooltip of the clock has, the network, the
-# name of the helper, of which it says only the state, and the layout, of which
-# it says only how many windows are hidden, and takes the largest size that
-# fits then (bar_form). The whole bar needs 1280 pixels at
+# name of the helper beside a long state, and the layout, of which it says
+# only how many windows are hidden, and takes the largest size that fits then
+# (bar_form). The whole bar needs 1280 pixels at
 # 100 percent, and 1400 in German; the short one 1000, and 1030 in German, and
 # 55 more with a battery. The height and each length of the style are times
 # the percent, the hairlines stay, and the icons come from their large files
