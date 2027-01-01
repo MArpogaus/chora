@@ -90,6 +90,10 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - 19:40: GROUP 21 = d68ae4c43 on the session branch and hold/g21, six commits on 306167710: outputs-7 (2), tiling-7 (2), xp-8 (2: a menu opened after a start stays, 30 of 30
   against 0 of 30; LATE is 1 s, 240 of 240 live; 3 s stay after a picture that the person waited for). Conflict in xp's wm/tests_moved.rs: both tests stand. CI and the round
   (/tmp/xr/g21a.sh, then g21round.sh) run. xp and tiling rest. Then the SHA goes to programs-flat (A, B, Vera, Rolf), long-runs, clients.
+- 01-01 04:30: long-runs, end of round 3. XP does not leak: the heap rises in the first fifth of the hour and then stays (52.3 to 52.6 MB over 66 rounds); each of 46 kinds of act alone
+  levels off. Group 20: 787 rounds green in four looks. Walks: one real fault (tiling-chip after a restart), repaired by 6e1ef0502. Three corrections for the walk itself: wait 12 s
+  after a look goes (GRACE is 10 s); `--shm-size=1g` in tests/fedora.sh (swaylock dies by SIGBUS with 64 MB); measure the frame, not the content, in `in_reach`.
+  CI of c77821bca: 25 of 25.
 - 01-01 04:15: cause of the late window (construct session): with two screens construct read the whole scene for every client that left, each `choractl` too, so its queue grew by seconds;
   since aa37b02aa, on dev. Repaired in c77821bca (before 4 gaps of 10 under load, after 0 of 6). zbus: 19 gates and xp e2e green in Fedora. GROUP 23 = c77821bca: CI runs, and
   `/tmp/xr/g23b.sh` (18 gates around construct, 4 hotplug, its tour). Then to_dev.sh.
