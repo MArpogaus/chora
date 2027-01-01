@@ -293,6 +293,40 @@ fn a_restart_leaves_the_keyboard_with_another_look() {
     }
 }
 
+/// The first screen got smaller, and the other two moved. A window manager
+/// that was busy right then still claimed the place where its screen had
+/// been, which the third one had now: that one stayed black.
+#[test]
+fn a_screen_that_moves_under_an_old_claim_has_its_room() {
+    let (mut construct, core, screens, _) = started("rest-moved", true);
+    plug(&mut construct, &screens, screen("three", 1600));
+    construct.clients.insert("own".into());
+    claims(&core, "own");
+    construct.sync_rests().unwrap();
+    construct.rests.comers.clear();
+    construct.rests.looks = None;
+    let moved = |to: [i32; 2]| {
+        let mut listed = screens.lock().unwrap();
+        for (output, x) in listed.iter_mut().skip(1).zip(to) {
+            output.position[0] = x;
+        }
+        listed[1].clone()
+    };
+    let output = moved([0, 800]);
+    construct.event(Event::OutputChanged { output }).unwrap();
+    let three = "construct-rest-three-construct";
+    assert!(!has(&core.model(), three), "the old claim lies over it");
+    let claim = PropsUpdate {
+        claim: Some(Some([0.0, 0.0, 800.0, 600.0])),
+        ..PropsUpdate::default()
+    };
+    (core.connect("own").apply(vec![update("own", claim)])).unwrap();
+    construct.rests.looks = construct.rests.looks.map(|_| std::time::Instant::now());
+    construct.after_event().unwrap();
+    assert!(has(&core.model(), three), "its room is back");
+    assert!(!has(&core.model(), ROOM), "the other one is taken");
+}
+
 /// A window manager leaves its screen free as it goes: with its claim,
 /// which the core keeps for a while, with a claim that it gave up before,
 /// and a known look also with one that came while another one had the

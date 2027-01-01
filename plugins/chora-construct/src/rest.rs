@@ -380,7 +380,18 @@ impl Construct {
                 self.build()?;
             }
         }
-        self.sync_rests()
+        self.sync_rests()?;
+        self.watch_moved_claims();
+        Ok(())
+    }
+
+    /// The screens moved: a window manager that has one claims the old place
+    /// until it heard of it, which may be that of another screen now.
+    fn watch_moved_claims(&mut self) {
+        if !self.rests.taken.is_empty() {
+            let names = self.rests.claimants.iter().filter(|name| *name != NAME);
+            self.watch_claims(names.cloned().collect());
+        }
     }
 
     /// A screen went: when it was the one in use, the camera of the person
@@ -399,7 +410,9 @@ impl Construct {
                 self.build()?;
             }
         }
-        self.sync_rests()
+        self.sync_rests()?;
+        self.watch_moved_claims();
+        Ok(())
     }
 
     /// The rooms that an earlier construct left go, on every screen: it may
@@ -489,9 +502,15 @@ impl Construct {
         let given_back = |o: &OutputInfo| !taken(&nodes, &self.clients, o);
         if self.rests.list.iter().any(claimed) || self.rests.taken.iter().any(given_back) {
             self.sync_rests()?;
+            if !self.manager_is_on_a_screen() {
+                let claimants = &self.rests.claimants;
+                self.rests
+                    .comers
+                    .retain(|name, _| !claimants.contains(name));
+            }
         }
         self.rests.comers.retain(|_, end| *end > now);
-        let screens = self.rests.any() || self.manager_is_on_a_screen();
+        let screens = self.rests.any() || !self.rests.taken.is_empty();
         self.rests.looks = (screens && !self.rests.comers.is_empty()).then(|| now + LOOKS);
         Ok(())
     }
