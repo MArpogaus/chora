@@ -12,7 +12,7 @@ use chora_scene::{Command, Event, Node, NodeKind, OutputInfo, PropsUpdate, Unifo
 use serde_json::json;
 
 use super::{changes, twins};
-use crate::{Construct, Content, NAME, Pane, config, panes::create, space::Pose};
+use crate::{Construct, Content, NAME, Pane, config, panes::create, space::Pose, update};
 
 /// The screens of the core, which a test plugs in and out.
 pub(crate) type Screens = Arc<Mutex<Vec<OutputInfo>>>;
@@ -113,13 +113,25 @@ pub(crate) fn unplug(construct: &mut Construct, screens: &Screens, name: &str) {
 
 /// A window manager `xp` that claims the screen `two`.
 fn xp_claims(core: &FakeCore) {
-    let mut xp = core.connect("xp");
+    claims(core, "xp");
+}
+
+fn claims(core: &FakeCore, name: &str) {
     let claim = PropsUpdate {
         claim: Some(Some([800.0, 0.0, 800.0, 600.0])),
         ..PropsUpdate::default()
     };
-    xp.apply(vec![create("xp", NodeKind::Group, "root", claim)])
+    (core.connect(name))
+        .apply(vec![create(name, NodeKind::Group, "root", claim)])
         .unwrap();
+}
+
+fn gives_its_claim_up(core: &FakeCore, name: &str) {
+    let none = PropsUpdate {
+        claim: Some(None),
+        ..PropsUpdate::default()
+    };
+    (core.connect(name).apply(vec![update(name, none)])).unwrap();
 }
 
 const ROOM: &str = "construct-rest-two-construct";
@@ -199,6 +211,52 @@ fn a_screen_of_another_look_stays_with_that_look() {
     construct.event(Event::ClientDisconnected { name }).unwrap();
     assert!(has(&core.model(), "xp"), "the core keeps the nodes a while");
     assert!(has(&core.model(), ROOM), "xp went");
+}
+
+/// A window manager leaves its screen free as it goes: with its claim,
+/// which the core keeps for a while, with a claim that it gave up before,
+/// and a known look also with one that came while another one had the
+/// screen, which the construct did not see.
+#[test]
+fn a_window_manager_that_goes_leaves_its_screen_free() {
+    for (case, goes) in [("kept", "own"), ("given-up", "own"), ("unseen", "xp")] {
+        let (mut construct, core, _, _) = started(&format!("rest-free-{case}"), true);
+        let name = "own".to_owned();
+        (construct.event(Event::ClientConnected { name })).unwrap();
+        claims(&core, "own");
+        construct.rests.looks = Some(std::time::Instant::now());
+        construct.after_event().unwrap();
+        assert!(!has(&core.model(), ROOM), "{case}: the screen is taken");
+        if case == "unseen" {
+            let name = "xp".to_owned();
+            construct.event(Event::ClientConnected { name }).unwrap();
+            xp_claims(&core);
+        }
+        if case != "kept" {
+            gives_its_claim_up(&core, "own");
+        }
+        let name = goes.to_owned();
+        (construct.event(Event::ClientDisconnected { name })).unwrap();
+        assert!(has(&core.model(), ROOM), "{case}: the room is back");
+    }
+}
+
+/// A client that asks one thing and goes, as each `choractl` does, frees
+/// no screen, so the construct does not read the whole scene for it: a few
+/// such reads in a second would hold up what the person does.
+#[test]
+fn a_client_without_a_claim_that_goes_costs_nothing() {
+    let (mut construct, core, _, _) = started("rest-asks", true);
+    let asked = core.record(|method, params| Some(format!("{method} {params}")));
+    for _ in 0..3 {
+        let name = "agent".to_owned();
+        (construct.event(Event::ClientConnected { name: name.clone() })).unwrap();
+        construct.event(Event::ClientDisconnected { name }).unwrap();
+    }
+    let asked = asked.lock().unwrap().clone();
+    let whole = |line: &&String| line.contains(r#""selector":"*""#);
+    assert_eq!(asked.iter().filter(whole).count(), 0, "{asked:?}");
+    assert!(construct.rests.shows("two"));
 }
 
 #[test]

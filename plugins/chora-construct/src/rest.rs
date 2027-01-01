@@ -59,6 +59,8 @@ pub(crate) struct Rests {
     /// the end of the watch for its claim, and when the construct looks
     /// again.
     comers: BTreeMap<String, Instant>,
+    /// The clients that held a claim when the construct looked last.
+    claimants: BTreeSet<String>,
     looks: Option<Instant>,
     /// The press on a resting room, and the change of the screen in use
     /// that waits for the camera (`screens`).
@@ -288,6 +290,8 @@ impl Construct {
         let had = self.rests.any();
         let nodes = self.rt.conn.query("*")?;
         others.retain(|o| !taken(&nodes, &self.clients, o));
+        let claims = nodes.iter().filter(|n| n.props.claim.is_some());
+        self.rests.claimants = claims.filter_map(|n| n.owner.clone()).collect();
         let stays = |rest: &Rest| others.iter().any(|o| o.name == rest.output.name);
         let gone = self.rests.list.iter().filter(|rest| !stays(rest));
         for name in gone.map(|r| r.output.name.clone()).collect::<Vec<_>>() {
@@ -421,11 +425,18 @@ impl Construct {
     }
 
     /// A client that connected may be a window manager with a claim on a
-    /// screen where a camera rests; one that went may leave a screen free.
+    /// screen where a camera rests. One that went may leave a screen free:
+    /// one that held a claim, or a look, whose claim may have come unseen.
+    /// Any other one costs nothing, as each `choractl` that asks one thing
+    /// and goes.
     pub(crate) fn client_comes(&mut self, name: &str, comes: bool) -> Result<(), ClientError> {
         if !comes {
             self.rests.comers.remove(name);
-            return self.sync_rests();
+            let look = chora_kit::give::KEYS.iter().any(|(_, look)| *look == name);
+            if self.rests.claimants.remove(name) || look {
+                self.sync_rests()?;
+            }
+            return Ok(());
         }
         if self.rests.any() {
             self.watch_claims(vec![name.into()]);
