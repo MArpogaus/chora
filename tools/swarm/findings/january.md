@@ -209,3 +209,4 @@ GIMP's splash (mc, construct): both ordered from the xp session for group 19.
   commands the keyboard already at surface.created, so none can know. Plan: (a) core: `pressed_ms` also in surface.changed with the first size; (b) kit: one answer "now / not yet /
   aside" for a window of a start, asked at creation and at the first size, the window after a picture is never "not yet"; (c) the looks one by one, tiling first, each with foot
   typed ahead as the guard. Serves also the window that is created before the first key and shows after it.
+- construct, light theme: "Drop a window here" on a seat of a cylinder has a contrast of 4.44:1, the guide wants 4.5:1 (soak 5074, round 46).
