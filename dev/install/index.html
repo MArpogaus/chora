@@ -1407,13 +1407,21 @@ systemctl<span class="w"> </span>reboot
 </code></pre></div>
 <p>Then log out. The login screen offers four sessions: "chora" is the tiling
 look, "chora (Windows XP)", "chora (mc)" and "chora (construct)" are the others.</p>
-<p>The same command with a newer file updates chora; log out and in to run it.
-<code>sudo dnf downgrade ./chora-OLD.rpm</code> goes back, <code>sudo dnf remove chora</code>
-removes it. In the home stay <code>~/.config/chora</code>, <code>~/.local/state/chora</code>, and of
+<p>With <code>dnf</code> and <code>pacman</code>, the same command with a newer file updates chora; log
+out and in to run it. <code>sudo dnf downgrade ./chora-OLD.rpm</code> goes back,
+<code>sudo dnf remove chora</code> removes it. In the home stay <code>~/.config/chora</code>, <code>~/.local/state/chora</code>, and of
 the voice agent <code>~/.config/containers/systemd/</code> and
 <code>~/.config/systemd/user/graphical-session.target.wants/chora-voice.service</code>.
 Older versions brought <code>texlive-tex-gyre</code>, which chora needs no more:
 <code>sudo dnf remove texlive-tex-gyre</code>.</p>
+<p>On an image-based system, <code>rpm-ostree</code> refuses a newer file beside the old
+one, and an upgrade of the system leaves chora as it is. To update, change the
+old one for the new one, then reboot:</p>
+<div class="highlight"><pre><span></span><code>rpm-ostree<span class="w"> </span>install<span class="w"> </span>--uninstall<span class="o">=</span>chora<span class="w"> </span>./chora-NEW.rpm
+systemctl<span class="w"> </span>reboot
+</code></pre></div>
+<p>The system before stays in the boot menu, and <code>rpm-ostree rollback</code> goes back
+to it.</p>
 <p>The package installs the core <code>chora</code>, the tool <code>choractl</code>, the plugins
 and the session files. It also holds the voice agent <code>chora-voice</code> and
 the experiments <code>chora-mc</code> and <code>chora-construct</code>.</p>
@@ -1469,6 +1477,14 @@ yourself:</p>
 <tr>
 <td>a text editor with a window, for example <code>mousepad</code>; the setting <code>editor</code> of the xp look names another</td>
 <td>Notepad of the xp look does not open; a balloon says so. It never opens a terminal editor by itself</td>
+</tr>
+<tr>
+<td>a web browser, for example <code>firefox</code></td>
+<td>a link opens nothing</td>
+</tr>
+<tr>
+<td>an image viewer, for example <code>ristretto</code>, and the program <code>file</code>, which a small system lacks</td>
+<td>a picture does not open; without <code>file</code> it can open in the browser</td>
 </tr>
 <tr>
 <td>a polkit agent, for example <code>lxqt-policykit</code> or <code>mate-polkit</code></td>
@@ -1528,10 +1544,13 @@ them by hand on Arch Linux, or when you switched the recommended packages off:</
 </tr>
 </tbody>
 </table>
-<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>dnf<span class="w"> </span>install<span class="w"> </span>thunar<span class="w"> </span>mousepad<span class="w"> </span>lxqt-policykit<span class="w"> </span>gnome-keyring<span class="w"> </span>wf-recorder<span class="w">    </span><span class="c1"># Fedora</span>
-sudo<span class="w"> </span>pacman<span class="w"> </span>-S<span class="w"> </span>thunar<span class="w"> </span>mousepad<span class="w"> </span>lxqt-policykit<span class="w"> </span>gnome-keyring<span class="w"> </span>wf-recorder<span class="w">      </span><span class="c1"># Arch Linux</span>
+<div class="highlight"><pre><span></span><code><span class="c1"># Fedora</span>
+sudo<span class="w"> </span>dnf<span class="w"> </span>install<span class="w"> </span>thunar<span class="w"> </span>mousepad<span class="w"> </span>firefox<span class="w"> </span>ristretto<span class="w"> </span>file<span class="w"> </span>lxqt-policykit<span class="w"> </span>gnome-keyring<span class="w"> </span>wf-recorder
+<span class="c1"># Arch Linux</span>
+sudo<span class="w"> </span>pacman<span class="w"> </span>-S<span class="w"> </span>thunar<span class="w"> </span>mousepad<span class="w"> </span>firefox<span class="w"> </span>ristretto<span class="w"> </span>file<span class="w"> </span>lxqt-policykit<span class="w"> </span>gnome-keyring<span class="w"> </span>wf-recorder
 </code></pre></div>
-<p>A polkit agent starts at the next login.</p>
+<p>On an image-based system, <code>rpm-ostree install</code> takes the place of
+<code>sudo dnf install</code>. A polkit agent starts at the next login.</p>
 <h2 id="optional-user-import">Optional user import<a class="headerlink" href="#optional-user-import" title="Permanent link">&para;</a></h2>
 <p>The XP look can use pictures and fonts that you install yourself in the
 XDG data directory. chora does not ship them. Without them, the look
@@ -1554,6 +1573,11 @@ there.</p>
 </code></pre></div>
 <p>Put the binaries on <code>PATH</code>. The plugins start programs with
 <code>choractl run</code>.</p>
+<p>To build the RPM, take a clone with its whole history:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>dnf<span class="w"> </span>install<span class="w"> </span>rpm-build<span class="w"> </span><span class="k">$(</span>cat<span class="w"> </span>dist/fedora-build-requires.txt<span class="k">)</span>
+cargo<span class="w"> </span>install<span class="w"> </span>--locked<span class="w"> </span>cargo-generate-rpm
+dist/build-rpm.sh<span class="w">    </span><span class="c1"># writes to target/rpm</span>
+</code></pre></div>
 <h2 id="files-that-chora-reads">Files that chora reads<a class="headerlink" href="#files-that-chora-reads" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
