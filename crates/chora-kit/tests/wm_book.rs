@@ -454,3 +454,61 @@ fn a_created_surface_tells_its_facts_and_its_label() {
     };
     assert_eq!(Created::of(&gone), None);
 }
+
+/// A look that has a screen again after it had none takes what belongs to
+/// nobody, and leaves what the core keeps for another client. A second screen
+/// brings nothing.
+#[test]
+fn the_first_output_back_brings_the_windows_of_nobody() {
+    let core = FakeCore::start().selecting();
+    let mut look = Look::new(&core, true);
+    look.book.set_output("DP-1");
+    for id in ["s1", "s2", "s3"] {
+        surface(&core.model(), id);
+        look.hear(&created(id, None));
+    }
+    let free = look.book.output_back("DP-2", &mut look.conn).unwrap();
+    assert_eq!(free, [], "the look had a screen");
+    for name in ["DP-1", "DP-2"] {
+        look.hear(&Event::OutputRemoved { name: name.into() });
+    }
+    let model = core.model();
+    model.lock().unwrap().scene.reserve("s2", Some("other"));
+    model.lock().unwrap().scene.reserve("s3", Some(NAME));
+    let free = look.book.output_back("DP-1", &mut look.conn).unwrap();
+    for event in &free {
+        look.hear(event);
+    }
+    let has = ["s1", "s2", "s3"].map(|id| look.book.has(id));
+    assert_eq!(has, [true, false, true]);
+}
+
+/// A look that forgot its windows only after it had let all of them go
+/// touched the next one, which was no longer its own: the core refused that,
+/// and the frame stayed.
+#[test]
+fn a_released_window_is_forgotten_before_the_next_one_goes() {
+    let core = FakeCore::start();
+    let mut look = Look::new(&core, true);
+    look.book.set_output("DP-1");
+    for id in ["s1", "s2"] {
+        surface(&core.model(), id);
+        look.hear(&created(id, None));
+    }
+    look.heard.clear();
+    look.hear(&Event::OutputRemoved {
+        name: "DP-1".into(),
+    });
+    let steps = ["s1", "s2"].map(|id| {
+        let free = Command::Remove {
+            id: id.into(),
+            to: None,
+        };
+        let forget = Change::Forget {
+            id: id.into(),
+            why: Why::Released,
+        };
+        [Change::Apply(vec![free]), forget]
+    });
+    assert_eq!(look.heard, steps.concat());
+}

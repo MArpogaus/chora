@@ -21,8 +21,10 @@ impl Tiling {
     /// tiling, then the book decides, and tiling settles and lays out.
     pub(crate) fn lifecycle(&mut self, event: &Event) -> Result<(), ClientError> {
         let current = self.wm.current_output();
+        let mut free = Vec::new();
         match event {
             Event::OutputChanged { output } => {
+                free = self.book.output_back(&output.name, &mut self.rt.conn)?;
                 if !self.wm.outputs.iter().any(|o| o.name == output.name) {
                     self.meet_monitors()?;
                     self.bar_room.watch.comes(&output.name);
@@ -63,6 +65,9 @@ impl Tiling {
             }
         }
         self.relayout()?;
+        for event in &free {
+            self.lifecycle(event)?;
+        }
         if matches!(event, Event::OutputChanged { .. }) && self.wm.current_output() != current {
             return self.redraw_sheets();
         }

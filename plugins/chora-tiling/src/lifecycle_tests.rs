@@ -665,3 +665,27 @@ fn a_window_that_floats_by_itself_has_its_button_above_it() {
     let room = tiling.sent["s1"].room;
     assert_eq!(room, None, "the larger button has no room above");
 }
+
+/// The screen of a tiling with `--output` goes, as a monitor sleeps, and
+/// nobody takes its windows: they come back with the screen, except one that
+/// another look waits for.
+#[test]
+fn the_windows_of_nobody_come_back_with_the_screen() {
+    let core = FakeCore::start().selecting();
+    let mut tiling = on_kit_core(&core, "screen-back");
+    tiling.book = super::book(true);
+    tiling.book.set_output("A");
+    let all = ["s1", "s2", "s3"];
+    for id in all {
+        open(&core, &mut tiling, id);
+    }
+    let output = chora_kit::testing::output("A");
+    let gone = Event::OutputRemoved { name: "A".into() };
+    tiling.handle(gone).unwrap();
+    assert_eq!(all.map(|id| tiling.wm.has(id)), [false; 3]);
+    let model = core.model();
+    (model.lock().unwrap().scene).reserve("s2", Some("construct"));
+    tiling.handle(Event::OutputChanged { output }).unwrap();
+    assert_eq!(all.map(|id| tiling.wm.has(id)), [true, false, true]);
+    assert_eq!(tiling.wm.arrange().len(), 2);
+}

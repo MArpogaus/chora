@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use crate::conn::Conn;
 use chora_scene::{
     Command, Event, GivenGrab, PropsUpdate,
-    ipc::{Emit, RpcError},
+    ipc::{ClientError, Emit, RpcError},
 };
 
 use serde::Serialize;
@@ -270,6 +270,26 @@ impl Book {
         }
     }
 
+    /// An output of the look came or changed. When the look had none before,
+    /// it takes in what belongs to nobody, as at its start: these are the
+    /// events of those windows, as the core sends them for a window that
+    /// another look lets go. The look answers them once the output stands.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the core does not answer.
+    pub fn output_back(&mut self, name: &str, conn: &mut Conn) -> Result<Vec<Event>, ClientError> {
+        let had_none = self.released();
+        self.set_output(name);
+        if !had_none {
+            return Ok(Vec::new());
+        }
+        let mut free = conn.query("kind:surface")?;
+        free.retain(|n| n.owner.is_none() && n.to.as_ref().is_none_or(|to| *to == self.name));
+        let event = |n: chora_scene::Node| Event::SurfaceDetached { surface: n.id };
+        Ok(free.into_iter().map(event).collect())
+    }
+
     /// The claim filter for a free surface, at the start or when the core
     /// announces it: a surface that the core reserved for another window
     /// manager, or that the look has or waits for, stays; without an
@@ -505,25 +525,24 @@ impl Book {
         vec![Change::Forget { id: id.into(), why }]
     }
 
-    /// An output went; the last one of `--output` lets every window go.
+    /// An output went; the last one of `--output` lets every window go, one
+    /// after the other: the look forgets each while the next ones are still
+    /// its own, as when they close.
     fn output_removed(&mut self, name: &str) -> Vec<Change> {
         self.outputs.retain(|o| o != name);
-        if !self.released() || self.windows.is_empty() {
+        if !self.released() {
             return Vec::new();
         }
         let ids: Vec<String> = self.windows.keys().cloned().collect();
-        let mut changes = vec![Change::Apply(
-            ids.iter()
-                .map(|id| Command::Remove {
-                    id: id.clone(),
-                    to: None,
-                })
-                .collect(),
-        )];
-        for id in ids {
-            changes.extend(self.leave(&id, Why::Released));
-        }
-        changes
+        let gone = ids.into_iter().flat_map(|id| {
+            let free = Command::Remove {
+                id: id.clone(),
+                to: None,
+            };
+            let forget = self.leave(&id, Why::Released);
+            std::iter::once(Change::Apply(vec![free])).chain(forget)
+        });
+        gone.collect()
     }
 
     /// Whether a node is the root of the look, an own window or the group
