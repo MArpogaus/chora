@@ -6,7 +6,9 @@
 # hidden, so that nobody takes them for closed. The tooltip names the key
 # that goes to the next layout, or the one that shows a hidden window
 # again. German with a German locale. jq is needed.
-# Usage: sh layout.sh
+# `short` prints only how many are hidden, and nothing when none is, for a
+# bar without the room. `click` does what the tooltip says.
+# Usage: sh layout.sh [short|click]
 case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in
 de*)
     tip="Nächste Anordnung"
@@ -24,6 +26,12 @@ state=$(choractl call tiling get_layout "$output" 2>/dev/null)
 layout=$(printf '%s' "$state" | jq -r '.layout // empty' 2>/dev/null)
 key=$(printf '%s' "$state" | jq -r '.keys.next_layout // empty' 2>/dev/null)
 minimized=$(printf '%s' "$state" | jq -r '.minimized // 0' 2>/dev/null)
+if [ "${1:-}" = click ]; then
+    if [ "${minimized:-0}" -gt 0 ]; then
+        exec choractl call tiling restore_minimized "$output"
+    fi
+    exec choractl call tiling next_layout
+fi
 case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in
 de*)
     case $layout in
@@ -60,8 +68,9 @@ de*)
     esac
     ;;
 esac
+[ "${1:-}" = short ] && word=""
 if [ "${minimized:-0}" -gt 0 ]; then
-    word="$word · $minimized $hidden"
+    word="$word${word:+ · }$minimized $hidden"
     tip=$tip_hidden
     key=$(printf '%s' "$state" | jq -r '.keys.restore_minimized // empty' 2>/dev/null)
 fi

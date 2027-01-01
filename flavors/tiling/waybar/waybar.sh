@@ -38,11 +38,12 @@
 # The bar and its text are as large as appearance.text_size of the system
 # settings says. Where the doors would not fit beside each other on the
 # narrowest output of tiling, also one that comes later, the bar is short: it
-# leaves out the month, which the tooltip of the clock has, the layout and the
-# network, and takes the largest size that fits then (bar_form). The whole bar
-# needs 1280 pixels at 100 percent, and 1400 in German; the short one 955, and
-# 1010 with a battery. The height and each length of the style are times the
-# percent, the hairlines stay, and the icons come from their large files
+# leaves out the month, which the tooltip of the clock has, the network and the
+# layout, of which it says only how many windows are hidden, and takes the
+# largest size that fits then (bar_form). The whole bar needs 1280 pixels at
+# 100 percent, and 1400 in German; the short one 1000, and 1030 in German, and
+# 55 more with a battery. The height and each length of the style are times
+# the percent, the hairlines stay, and the icons come from their large files
 # (sized_style).
 # The file waybar.json in chora/tiling of the config directory, when it holds a
 # JSON object, is merged over the config of the flavor, `include` and `output`
@@ -104,9 +105,12 @@ fitting_percent() {
 bar_form() {
     case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in de*) need=1400 ;; *) need=1280 ;; esac
     whole=$(fitting_percent "$need")
-    need=955
+    need=$((need == 1400 ? 1030 : 1000))
     for battery in /sys/class/power_supply/BAT*; do
-        [ ! -e "$battery" ] || need=1010
+        [ ! -e "$battery" ] || {
+            need=$((need + 55))
+            break
+        }
     done
     if [ "$whole" -lt "$wanted" ]; then
         echo "$(fitting_percent "$need") short"
@@ -122,7 +126,8 @@ size_config() {
     *whole) echo "$height" ;;
     *) jq -n --argjson height "$height" --argjson clock "$(clock_config)" \
         '$height + {
-            "modules-left": (["custom/apps", "custom/looks", "custom/sep1", "custom/tags"] + [range(1; 10) | "custom/tag\(.)"]),
+            "modules-left": (["custom/apps", "custom/looks", "custom/sep1", "custom/tags"] + [range(1; 10) | "custom/tag\(.)"] + ["custom/layout"]),
+            "custom/layout": {exec: "sh \"$CHORA_FLAVOR_DIR/waybar/layout.sh\" short"},
             "modules-right": ["custom/helper", "custom/volume", "battery", "tray", "custom/sep3", "custom/keys", "custom/settings", "custom/power"],
             clock: {format: (if $clock == {} then "{:L%a %d %H:%M}" else "{0:L%a %d} {0:%I:%M %p}" end)}
         }' ;;
@@ -163,7 +168,7 @@ prepare() {
     # shellcheck disable=SC2174
     mkdir -p -m 700 "$style" "$style/icons"
     sized_style "${form% *}" <"$dir/style.css" >"$style/style.css"
-    case $form in *short) echo '#clock { min-width: 0; }' >>"$style/style.css" ;; esac
+    case $form in *short) echo '#clock, #custom-layout { min-width: 0; }' >>"$style/style.css" ;; esac
     from=$dir
     own=${XDG_CONFIG_HOME:-$HOME/.config}/chora/tiling
     made=$pids/theme

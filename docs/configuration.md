@@ -577,6 +577,7 @@ later `settings.set` or `settings.reload` leaves it as it is.
 |--------|------------|------------------|
 | `set_layout`, `get_layout` | see [API](api.md#plugin-methods) | the layout of the current tag |
 | `next_layout` | none | `next_layout` of the bindings: the next layout of the current tag, and shows the layout chip |
+| `restore_minimized` | `output`, the current one by default | `restore_minimized` of the bindings: shows the window again that was minimized last |
 | `show_keys` | none | `MOD+question`, `MOD+F1` and `MOD+slash`: shows the key list, or hides it |
 | `show_settings` | `row`, none by default | `MOD+s` and `MOD+comma`: shows the settings of every view, or hides them; with a `row` (`look`, `sound`, `clock`, `motion`, `terminal` or `hears`) it shows them with that row chosen, as the volume word of the bar does |
 | `show_helper` | none | as `MOD+a` (`run: chora-chat`) does: opens the chat with the helper and gives its field the keyboard; the helper word of the bar calls it, and the click that did so counts as the act of the person |
@@ -2203,7 +2204,7 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   a wireless network or `Offline`, with the address in its tooltip), the
   battery and the tray. In a large text size that has no room for all of
   them it leaves out the month, which the tooltip of the clock has, the
-  layout and the network. In a session with a German locale
+  network and the layout; how many windows are hidden it still says. In a session with a German locale
   `waybar/words-de.json` gives its fixed words. Without the locale of the session on the
   machine the clock has English words. The hidden module `custom/tags` runs `waybar/tags.sh`,
   which asks `choractl call tiling get_tags` once and lets `jq` with
@@ -2253,7 +2254,8 @@ are recommended too: grim and slurp (screenshots), wl-clipboard
   Every part of the panel is a door for the mouse. Left island: **Apps**
   runs the launcher (`chora-tiling --launch fuzzel`), the numbers 1 to 9 view that
   tag (`view_tag`), and the layout word, such as "Tile" or "Fair", goes to
-  the next layout (`next_layout`); `waybar/layout.sh` turns the layout into
+  the next layout (`next_layout`), or, while it says "1 hidden", shows that
+  window again (`restore_minimized`); `waybar/layout.sh` turns the layout into
   the word, in German with a German locale. Right island: **Keys**, which
   shows the key list (the method `show_keys`), the gear, which opens the settings (the method `show_settings`), and the power icon, which opens the power
   menu. Change the commands in `on-click` of `config.jsonc`.

@@ -1236,7 +1236,7 @@ impl Tiling {
                 self.hide_sheets().map_err(RpcError::rejected)?;
                 false
             }
-            "set_layout" | "next_layout" => {
+            "set_layout" | "next_layout" | "restore_minimized" => {
                 self.change_layout(method, params)?;
                 false
             }
@@ -1354,10 +1354,16 @@ impl Tiling {
         }
     }
 
-    /// `set_layout` and `next_layout`.
+    /// `set_layout`, `next_layout` and `restore_minimized`.
     fn change_layout(&mut self, method: &str, params: Value) -> Result<(), RpcError> {
         if method == "next_layout" {
             self.wm.act(&Own::NextLayout);
+            return Ok(());
+        }
+        if method == "restore_minimized" {
+            self.wm
+                .press_output(params["output"].as_str().unwrap_or_default());
+            self.wm.act(&Own::RestoreMinimized);
             return Ok(());
         }
         let change: SetLayout = runtime::params(params)?;
@@ -1793,6 +1799,29 @@ mod tests {
         assert_eq!(first["layout"], "tile");
         let next = tiling.run("next_layout", json!({})).unwrap();
         assert_eq!(next["layout"], "tile_left");
+    }
+
+    #[test]
+    fn the_method_restore_minimized_shows_the_hidden_window_of_its_output() {
+        let (mut tiling, _) = on_fake_core("restore");
+        for (name, x) in [("X", 0), ("Y", 400)] {
+            let area = [x, 0, 400, 300];
+            tiling.wm.set_output(name, area, area);
+            tiling.wm.press_output(name);
+            tiling.wm.add_window(&format!("on {name}"));
+            tiling.wm.act(&Own::Minimize);
+        }
+        let hidden = |tiling: &mut Tiling, output: &str| {
+            let info = tiling.run("get_layout", json!({"output": output}));
+            info.unwrap()["minimized"].as_u64()
+        };
+        let output = json!({"output": "X"});
+        tiling.run("restore_minimized", output.clone()).unwrap();
+        assert_eq!(tiling.wm.focused(), Some("on X"));
+        assert_eq!(hidden(&mut tiling, "X"), Some(0));
+        assert_eq!(hidden(&mut tiling, "Y"), Some(1));
+        let info = tiling.run("restore_minimized", output).unwrap();
+        assert_eq!(info["layout"], "tile", "none is hidden: nothing changes");
     }
 
     #[test]
@@ -3700,28 +3729,46 @@ while [ -d "$(dirname "$0")" ]; do sleep 0.1; done"#;
         }
     }
 
+    /// What `layout.sh` prints for a layout and a number of hidden windows,
+    /// or the call of tiling that it makes instead.
+    fn layout_word(arg: &[&str], layout: &str, minimized: u32, lang: &str) -> String {
+        let keys = r#""keys": {"next_layout": "Super+L", "restore_minimized": null}"#;
+        let state = format!(r#""layout": "{layout}", "minimized": {minimized}, {keys}"#);
+        let fake = format!("[ $3 = get_layout ] && echo '{{{state}}}' || echo $3 $4");
+        let name = format!("layout-word{}", arg.concat());
+        let bin = bin(&name, true, &[("choractl", &fake)]);
+        printed(&run(&bin, "layout.sh", arg, lang))
+    }
+
     #[test]
     fn the_layout_word_is_a_word_of_a_person() {
         if !has_jq() {
             return;
         }
-        let said_with = |layout: &str, minimized: u32, lang: &str| {
-            let keys = r#""keys": {"next_layout": "Super+L", "restore_minimized": null}"#;
-            let state = format!(r#""layout": "{layout}", "minimized": {minimized}, {keys}"#);
-            let fake = format!("echo '{{{state}}}'");
-            let bin = bin("layout", true, &[("choractl", &fake)]);
-            said(&printed(&run(&bin, "layout.sh", &[], lang)))
-        };
-        let said = |layout: &str, lang: &str| said_with(layout, 0, lang);
-        let [word, tip] = said_with("tile", 1, "C");
+        let said = |layout: &str, hidden, lang: &str| said(&layout_word(&[], layout, hidden, lang));
+        let [word, tip] = said("tile", 1, "C");
         assert_eq!(word, "Tile · 1 hidden");
         assert_eq!(tip, "Show the window again", "the action has no key");
-        assert_eq!(said_with("max", 2, "de_DE.UTF-8")[0], "Voll · 2 verborgen");
-        let [word, tip] = said("fair_horizontal", "C");
+        assert_eq!(said("max", 2, "de_DE.UTF-8")[0], "Voll · 2 verborgen");
+        let [word, tip] = said("fair_horizontal", 0, "C");
         assert_eq!(word, "Fair rows");
         assert_eq!(tip, "Next layout (Super+L)");
-        assert_eq!(said("tile", "de_DE.UTF-8")[0], "Kacheln");
-        assert_eq!(said("nonsense", "C")[0], "");
+        assert_eq!(said("tile", 0, "de_DE.UTF-8")[0], "Kacheln");
+        assert_eq!(said("nonsense", 0, "C")[0], "");
+    }
+
+    /// The short bar says only how many windows are hidden, and a click
+    /// does what the tooltip says.
+    #[test]
+    fn the_sign_of_a_hidden_window_stays_and_brings_it_back() {
+        if !has_jq() {
+            return;
+        }
+        let short = |hidden| said(&layout_word(&["short"], "tile", hidden, "C"))[0].clone();
+        assert_eq!([short(0), short(2)], ["", "2 hidden"]);
+        let click = |hidden| layout_word(&["click"], "tile", hidden, "C");
+        assert_eq!(click(0).trim(), "next_layout");
+        assert_eq!(click(1).trim(), r#"restore_minimized {"output":""}"#);
     }
 
     /// The stand-in of choractl: tiling has the outputs in the file
@@ -3881,7 +3928,7 @@ esac"#;
         assert_eq!(lines[0], "font-size: 21px;");
         assert!(lines[1].contains("(url(\"icons/apps@2.svg\"), url(\"icons/apps@2.svg\"))"));
         let height = |width| bar_of("150", width).0["height"].as_i64().unwrap();
-        assert!((45..=48).contains(&height(1366)), "the short bar");
+        assert!((41..=43).contains(&height(1366)), "the short bar");
         assert_eq!(bar_of("150", 800).0["height"], 32, "never smaller");
         assert!(
             bar_of("100", 1024).0["height"].is_null(),
@@ -3889,10 +3936,11 @@ esac"#;
         );
     }
 
-    /// The short bar has every module of the whole one but these; without
-    /// the hidden `custom/tags` its tags would have no numbers.
+    /// The short bar has every module of the whole one but these, and of the
+    /// layout only how many windows are hidden; without the hidden
+    /// `custom/tags` its tags would have no numbers.
     #[test]
-    fn the_short_bar_leaves_out_only_the_layout_and_the_network() {
+    fn the_short_bar_leaves_out_only_the_network() {
         if !has_jq() {
             return;
         }
@@ -3904,9 +3952,11 @@ esac"#;
             let line = whole.lines().find_map(|l| l.trim().strip_prefix(&start));
             let line = line.expect(side).trim_end_matches(',');
             let mut names: Vec<String> = serde_json::from_str(line).expect(line);
-            names.retain(|n| !["custom/sep2", "custom/layout", "network"].contains(&n.as_str()));
+            names.retain(|n| !["custom/sep2", "network"].contains(&n.as_str()));
             assert_eq!(short[side], serde_json::json!(names));
         }
+        let layout = short["custom/layout"]["exec"].as_str();
+        assert!(layout.is_some_and(|exec| exec.ends_with("layout.sh\" short")));
     }
 
     /// What the panels that `waybar.sh` started one after the other read as

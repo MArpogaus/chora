@@ -133,7 +133,7 @@
     "return-type": "json",
     "interval": 30,
     "signal": 1,
-    "on-click": "choractl call tiling next_layout"
+    "on-click": "sh \"$CHORA_FLAVOR_DIR/waybar/layout.sh\" click"
   },
   "custom/helper": {
     "exec": "sh \"$CHORA_FLAVOR_DIR/waybar/helper.sh\"",

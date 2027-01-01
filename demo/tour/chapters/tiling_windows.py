@@ -154,6 +154,9 @@ def run(t, S, L):
     there_and_back("Super+Ctrl+m", "Super+Ctrl+m", "the window takes the whole height", "t13")
     key("Super+n", "puts the window away", "The window goes, the others share the screen", scene="t13", expect=Expect(verify=window_is("three", minimized=True, shown=False)))
     key("Super+Ctrl+n", "brings it back", "The window is a tile again", scene="t13", expect=Expect(verify=window_is("three", minimized=False, shown=True)))
+    key("Super+n", "puts it away once more", "The bar says 1 hidden", scene="t13", still="02-34b-hidden", expect=Expect(verify=window_is("three", minimized=True, shown=False)))
+    act("look", "A click on 1 hidden in the bar", "The window is a tile again and has the keyboard", lambda: t.call("tiling", "restore_minimized", {}), scene="t13",
+        expect=Expect(verify=both(window_is("three", minimized=False, shown=True), in_front("three"))))
     key("Super+t", "keeps the window on top", "The window stays above the others", scene="t13", expect=Diff(delta=lambda before, after: on_top("three")(after)))
     key("Super+t", "and no longer", "It is a tile as the others", scene="t13", expect=Expect(verify=window_is("three", shown=True)))
 

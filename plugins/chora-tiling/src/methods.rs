@@ -202,6 +202,12 @@ pub(super) fn window_methods() -> Vec<ExportMethod> {
         ),
         runtime::method("focus_next", "Focuses the next window.", json!({}), &[]),
         runtime::method("focus_prev", "Focuses the previous window.", json!({}), &[]),
+        runtime::method(
+            "restore_minimized",
+            "Shows the window again that was minimized last, as the binding does; nothing when none is.",
+            json!({"output": field("string", "The output; the current one by default.")}),
+            &[],
+        ),
         chora_kit::switch::method(),
         runtime::method(
             "swap_master",
