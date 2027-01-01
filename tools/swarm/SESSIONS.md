@@ -203,3 +203,6 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - 20:05: THE FULL ROUND on hold/g30 (9cac437ac): 94 steps, none red, five tours, cost per frame as before (76 to 82 ms in the software renderer, old and new). GROUP 32 = 4d9a6f414 (hold/g32): docs of the installation and the one line of the construct. Drafts are closed (20:00).
 - 20:36: dev = 4d9a6f414 (GROUP 32: 25 CI checks, 20 local steps). Next the package and the films from it.
 - 20:45: GROUP 33 = e9a109a52 (hold/g33): mc with one own style in its file died at each start (patch C of faults). It loses the session, so it goes in after 20:00. The package is built again from it. faults tries every valid key alone, in every look, until 01-02 08:00.
+- 21:15: the own run of dev on 4d9a6f414 has ONE red of 51: step `keys` of the construct. Cause proven (the construct frozen between Return and the press gives the same message
+  in 3 of 3): the gate waited for a keyboard that the walk still had. The construct is right. Repaired in d37cf5417 (12 of 12 under the same freeze). GROUP 33 = e9a109a52 +
+  d37cf5417 (hold/g33). The package of 4d9a6f414 (1.7507) installs and starts; the last one is built from group 33.
