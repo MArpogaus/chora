@@ -1,0 +1,111 @@
+diff --git a/plugins/chora-mc/src/lifecycle.rs b/plugins/chora-mc/src/lifecycle.rs
+index 36acb979..0092a29a 100644
+--- a/plugins/chora-mc/src/lifecycle.rs
++++ b/plugins/chora-mc/src/lifecycle.rs
+@@ -4,6 +4,7 @@ use std::{
+ };
+
+ use chora_kit::{actions::System, give::MOVE, runtime::needs_claim};
++use chora_scene::{NodeKind, ROOT};
+
+ use super::{
+     Action, CLOCK, ClientError, Command, EVENTS, ExportMethod, HUD, Mc, NAME, PARKED, PropsUpdate,
+@@ -47,6 +48,14 @@ fn is_part_of(node: &str, id: &str) -> bool {
+ /// window that it held; no activation token of the core starts so.
+ const KEPT: &str = "kept:";
+
++/// The group with the claim of mc while its old pages go and the new ones come.
++const HELD: &str = "mc-held";
++
++fn gone(id: &str, to: Option<&str>) -> Command {
++    let (id, to) = (id.into(), to.map(Into::into));
++    Command::Remove { id, to }
++}
++
+ /// The start of the tokens under which a restart notes a scene whose app
+ /// still runs; [`Mc::look_at_launched`] drops one when its app ends.
+ pub(crate) const RUNNING: &str = "running:";
+@@ -274,16 +283,29 @@ impl Mc {
+         let before = crate::screens::before(&kept, &surfaces);
+         let keys = crate::screens::keys_before(&kept);
+         let held = (self.rt.conn.focused_surface()?).map(|node| node.id);
++        // mc keeps a claim until it has its windows again: without one the
++        // core gives them to another look (D55).
++        let claim = (kept.iter()).find_map(|n| serde_json::from_value(n["claim"].clone()).ok());
++        let mut commands = Vec::new();
++        if claim.is_some() {
++            let props = PropsUpdate {
++                claim: Some(claim),
++                ..PropsUpdate::default()
++            };
++            let held = crate::create(HELD, NodeKind::Group, ROOT, props);
++            let there = kept.iter().any(|n| n["id"] == HELD);
++            commands.extend((!there).then_some(held));
++            let windows = kept.iter().filter(|n| n["kind"] == "surface");
++            let ids = windows.filter_map(|n| n["id"].as_str());
++            commands.extend(ids.map(|id| gone(id, Some(NAME))));
++        }
+         let old = kept
+             .iter()
+             .filter_map(|n| n["id"].as_str())
+             .filter(|id| *id == NAME || *id == HUD || crate::screens::is_root(id))
+-            .map(|id| Command::Remove {
+-                id: id.into(),
+-                to: None,
+-            })
+-            .collect();
+-        self.apply(old)?;
++            .map(|id| gone(id, None));
++        commands.extend(old);
++        self.apply(commands)?;
+         self.rt.announce(&EVENTS, methods)?;
+         self.name_theme()?;
+         self.grab_all()?;
+@@ -313,6 +335,9 @@ impl Mc {
+             .call("scene.query", Query::new("kind:surface"))?;
+         let adopted = self.adopt_free(&free);
+         self.starting.retain(|token, _| !token.starts_with(KEPT));
++        if claim.is_some() {
++            self.apply(vec![gone(HELD, None)])?;
++        }
+         adopted?;
+         self.show_again(&before, keys.as_deref(), held)
+     }
+diff --git a/plugins/chora-mc/src/screens/tests.rs b/plugins/chora-mc/src/screens/tests.rs
+index e83498d6..cd24e652 100644
+--- a/plugins/chora-mc/src/screens/tests.rs
++++ b/plugins/chora-mc/src/screens/tests.rs
+@@ -814,6 +814,33 @@ fn a_restart_shows_each_screen_its_page_again() {
+     }
+ }
+
++/// mc died beside another look. Its windows were free for a moment as it
++/// started again, and the core gave them and the keyboard to that look.
++#[test]
++fn a_restart_leaves_no_window_to_another_look() {
++    let (mut first, core, _desk) = two("again-beside");
++    opens(&mut first, &core, "s1");
++    drop(first);
++    let applied = core
++        .record(|method, params| (method == "scene.apply").then(|| params["commands"].to_string()));
++    let mut again = testing::unbuilt_on(&core, "again-beside-2", [1280, 800]);
++    again.manage_windows = true;
++    again.start(Vec::new()).unwrap();
++    let lines = applied.lock().unwrap().clone();
++    let goes = (lines.iter()).find(|line| line.contains(r#"{"remove":{"id":"mc"}}"#));
++    let goes = goes.expect("the old pages go");
++    assert!(
++        goes.contains(r#"{"remove":{"id":"s1","to":"mc"}}"#),
++        "{goes}"
++    );
++    assert!(
++        goes.contains(r#""id":"mc-held""#),
++        "mc keeps a claim: {goes}"
++    );
++    assert!(again.windows.values().any(|window| window == "s1"));
++    assert!(!chora_kit::testing::has(&core.model(), "mc-held"));
++}
++
+ /// A page without a program shows again too, and has the keys.
+ #[test]
+ fn a_restart_shows_the_page_in_front_of_a_hidden_program() {

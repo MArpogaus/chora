@@ -259,3 +259,10 @@ companion a session bus of its own (`dbus-run-session`).
 - construct: a picture opened from a terminal in full view stands beside it unseen, with no sign until `Alt+Esc` (seen once).
 - Without the program `file` a picture opens in the browser; `file` could go into `recommends` of the RPM.
 - Never tried: `rpm-ostree` (the ZBook has it), a real login screen, a GPU, suspend, Arch.
+
+## Two looks side by side: last replay of faults (01-01, 9cac437ac)
+- **mc dies and starts again beside another look: its windows and the keyboard go to the other look.** `start()` removes its old root with its last claim, the core frees the
+  windows. A tested draft keeps the claim in a small group meanwhile: `tools/swarm/repair/january-mc-restart-beside.patch` (applies on af832ef90; not run live: mc alone on
+  one screen). Not taken on 01-01: it changes each start of mc for a case that no session starts by default.
+- mc that never comes back: after 14 s its window is with xp, and takes the keyboard from the window in use.
+- At its start the construct takes screen 1 although another look claims it, until the person goes to screen 2.

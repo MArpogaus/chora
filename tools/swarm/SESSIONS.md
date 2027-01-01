@@ -197,3 +197,5 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - 18:50: long-runs has ended: both points of xp are levels, no leak (reports/long-runs.md). Out: faults, install (01-02 08:00), the full round.
 - 18:53: install has reported: nothing keeps a person out. GROUP 31 = docs only (hold/g31). It may still try rpm-ostree, 90 minutes at most.
 - 18:56: faults: two findings, both only with two looks side by side: mc restarted gives its windows away (old); the resting room of the construct stays over the screen of mc (new since c77821bc). Patches by message until 20:30, else January.
+- 19:15: faults sent both patches. B (the resting room leaves the screen of another look, one line) is taken, GROUP 32 after the round. A (mc) waits for January, see
+  `findings/january.md`.
