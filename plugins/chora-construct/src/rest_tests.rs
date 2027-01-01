@@ -293,6 +293,33 @@ fn a_restart_leaves_the_keyboard_with_another_look() {
     }
 }
 
+/// xp had the keyboard with its bare desktop when the construct started
+/// beside it, and both said that they have it.
+#[test]
+fn a_start_beside_a_desktop_with_the_keyboard_says_that_it_has_none() {
+    let (construct, core, _, _) = started("keys-desktop", true);
+    drop(construct);
+    claims(&core, "xp");
+    let desktop = Command::FocusNode {
+        node: Some("xp".into()),
+    };
+    core.connect("xp").apply(vec![desktop]).unwrap();
+    let mut again = on(&core, "keys-desktop-again");
+    again.start().unwrap();
+    assert_eq!(
+        core.model().lock().unwrap().scene.focused_node(),
+        Some("xp")
+    );
+    assert_eq!(
+        again.state().unwrap()["focus"],
+        serde_json::json!({"holder": null})
+    );
+    let node = Some("construct-look".into());
+    let owner = Some(crate::NAME.into());
+    again.event(Event::FocusNode { node, owner }).unwrap();
+    assert_eq!(again.state().unwrap()["focus"]["holder"], crate::NAME);
+}
+
 /// A window manager leaves its screen free as it goes: with its claim,
 /// which the core keeps for a while, with a claim that it gave up before,
 /// and a known look also with one that came while another one had the

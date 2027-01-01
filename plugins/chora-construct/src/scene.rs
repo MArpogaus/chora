@@ -2,11 +2,12 @@
 //! it, plugin panes, snapshot and list.
 
 use super::{
-    ClientError, Command, Config, Construct, Content, Duration, EVENTS, FRAME, Hold, Instant, Kind,
-    NAME, Node, Pane, PaneFile, RETRY, Value, Waiting, exported_methods, file, json, runtime,
-    settings,
+    ClientError, Command, Config, Construct, Content, Duration, EVENTS, FRAME, Filter, Hold,
+    Instant, Kind, NAME, Node, Pane, PaneFile, Query, RETRY, Value, Waiting, exported_methods,
+    file, json, runtime, settings,
 };
 use chora_kit::wm::focus;
+use chora_scene::{Event, NodeKind};
 
 /// The meta of a window that the camera is in: a construct that starts
 /// again goes back into it.
@@ -133,6 +134,7 @@ impl Construct {
         self.drop_the_kept()?;
         if self.keys_elsewhere {
             self.core_focus = self.focused_surface()?;
+            self.hear_the_node_elsewhere()?;
             self.keys_elsewhere = false;
         }
         let start = self.settings.value.start.clone();
@@ -141,6 +143,28 @@ impl Construct {
                 Ok(file) => self.load(&start, file)?,
                 Err(err) => crate::log::log_warn!("chora-construct: start: {err}"),
             }
+        }
+        Ok(())
+    }
+
+    /// Takes in which node of another client has the keyboard, as the desktop
+    /// of a look without a window: the core told it before the construct
+    /// listened.
+    fn hear_the_node_elsewhere(&mut self) -> Result<(), ClientError> {
+        let query = Query {
+            selector: "*".into(),
+            filter: Some(Filter {
+                focused: true,
+                ..Filter::default()
+            }),
+        };
+        let focused: Vec<Node> = self.rt.conn.call("scene.query", query)?;
+        let node = (focused.into_iter()).find(|node| node.kind != NodeKind::Surface);
+        if let Some(Node { id, owner, .. }) = node {
+            self.focus.hear(&Event::FocusNode {
+                node: Some(id),
+                owner,
+            });
         }
         Ok(())
     }
