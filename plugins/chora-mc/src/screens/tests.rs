@@ -865,6 +865,31 @@ fn a_restart_gives_the_keys_back_to_the_page_and_to_no_program_elsewhere() {
     assert_eq!(model.scene.focused_node(), Some(page.as_str()));
 }
 
+/// The screen of an mc beside the construct went, and another one came to
+/// its place. mc still claimed that place: the new screen stayed black, and
+/// its windows would have gone to mc. mc claims its screen again when it is
+/// back.
+#[test]
+fn an_mc_of_one_screen_claims_nothing_without_it() {
+    let (mut mc, core, desk) = two("claim-gone");
+    desk.unplug(&mut mc, "side");
+    mc.rt.set_outputs(vec!["test".into()]);
+    let claims = || {
+        let model = core.model();
+        let model = model.lock().unwrap();
+        model
+            .scene
+            .node(NAME)
+            .is_some_and(|n| n.props.claim.is_some())
+    };
+    assert!(claims());
+    let own = mc.output.clone().unwrap();
+    desk.unplug(&mut mc, "test");
+    assert!(!claims(), "its screen went");
+    desk.plug(&mut mc, own);
+    assert!(claims(), "it is back");
+}
+
 /// The person wrote in the construct on their first screen when mc on the
 /// second one crashed: mc came back and took the keyboard, and the rest of
 /// their words went nowhere.

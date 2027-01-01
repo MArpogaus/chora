@@ -883,7 +883,8 @@ impl Mc {
     }
 
     /// An output is gone. The next one that stays takes the scenes of the
-    /// only one (W11).
+    /// only one (W11). An mc of certain screens claims none without them:
+    /// another look may have the one that comes to the same place.
     pub(crate) fn output_left(&mut self, gone: &str) -> Result<(), ClientError> {
         if !self.screens().any(|(output, _)| output.name == gone) {
             return Ok(());
@@ -894,7 +895,16 @@ impl Mc {
             self.output = (self.rt.outputs()?.into_iter()).find(|o| o.name != gone);
             self.main = None;
             if self.output.is_some() {
-                self.build()?;
+                return self.build();
+            }
+            if self.manage_windows && self.rt.filters() {
+                return self.apply(vec![Command::Update {
+                    id: NAME.into(),
+                    props: PropsUpdate {
+                        claim: Some(None),
+                        ..PropsUpdate::default()
+                    },
+                }]);
             }
             return Ok(());
         }
