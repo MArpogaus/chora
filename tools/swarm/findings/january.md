@@ -199,3 +199,6 @@ GIMP's splash (mc, construct): both ordered from the xp session for group 19.
 - mc: who leaves a modal box for its document by a turn of the page still types into nothing; the core does not tell which dialog is modal (mc-late).
 - A picture that a program shows while it loads has the keyboard for 0.2 s; a word typed then is lost (2 of 13 runs). Nothing tells beforehand that a window is one.
 - tiling: Rolf does not understand "1 ... 9 Floating" that shows while he drags a bar; 2 s on the dots show no word ("Drag to move").
+- A window is judged when it is created and takes the keyboard when it shows, 0.2-0.4 s later; who begins to type between the two loses the words to it (3 of 72 warm starts). Judge
+  again when it shows (xp-9, gap B).
+- construct: a program from an external launcher or the terminal key is not in the kit's list of starts, so the window after its picture is judged as before (xp-9).
