@@ -76,6 +76,8 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
 - 19:40: GROUP 21 = d68ae4c43 on the session branch and hold/g21, six commits on 306167710: outputs-7 (2), tiling-7 (2), xp-8 (2: a menu opened after a start stays, 30 of 30
   against 0 of 30; LATE is 1 s, 240 of 240 live; 3 s stay after a picture that the person waited for). Conflict in xp's wm/tests_moved.rs: both tests stand. CI and the round
   (/tmp/xr/g21a.sh, then g21round.sh) run. xp and tiling rest. Then the SHA goes to programs-flat (A, B, Vera, Rolf), long-runs, clients.
+- 01-01 05:05: GROUP 23 is on dev (c77821bca, 04:50). construct-give, final: 180 rounds, no gap; loaded median 2.2 s (before 6.2), quiet 1.2 s (2.8). long-runs: 3 h a look on c77821bca until
+  18:00; outputs: walks on it until 16:00. GROUP 24 = 305d43a5c (hold/g24, local): one StartsHere, the clippy ratchet in CI, corrections of the walk; pushed when dev's run is over.
 - 01-01 04:30: long-runs, end of round 3. XP does not leak: the heap rises in the first fifth of the hour and then stays (52.3 to 52.6 MB over 66 rounds); each of 46 kinds of act alone
   levels off. Group 20: 787 rounds green in four looks. Walks: one real fault (tiling-chip after a restart), repaired by 6e1ef0502. Three corrections for the walk itself: wait 12 s
   after a look goes (GRACE is 10 s); `--shm-size=1g` in tests/fedora.sh (swaylock dies by SIGBUS with 64 MB); measure the frame, not the content, in `in_reach`.

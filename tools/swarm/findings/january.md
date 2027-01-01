@@ -212,3 +212,5 @@ GIMP's splash (mc, construct): both ordered from the xp session for group 19.
 - construct, light theme: "Drop a window here" on a seat of a cylinder has a contrast of 4.44:1, the guide wants 4.5:1 (soak 5074, round 46).
 - Reads of the scene per event, the pattern that held construct up: `check_fill` (construct, cube/construct.rs, the whole scene after every event while a new cube waits for its first
   picture) and `look_gone` (xp, startup.rs, `kind:group` at every client that goes).
+- construct: when a look does not answer a give key within 2 s (seen once in 80 rounds under load), the notice shows the raw text "socket: Resource temporarily unavailable (os error 11)".
+  Words of a person instead, and say when the window did move after all.
