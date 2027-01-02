@@ -2,7 +2,7 @@
 
 ## Where it stands
 - `dev` = d37cf5417: 33 groups of repairs from the review of 12-30 (65 faults) and from the test sessions, each through the whole CI.
-- Tested on the last code: one full local round (94 steps, five tours, none red), then only what the last three repairs can reach. Each look three hours in one piece at
+- Tested: one full local round (94 steps, five tours, none red) on 9cac437ac. Three repairs came after it; for them the checks they can reach ran here, and the whole CI ran on d37cf5417. Each look three hours in one piece at
   1920x1200: 139,680 acts, no crash, no lost key, no lost window, no leak known (`reports/long-runs.md`; there on the code of the morning of 01-01).
   Killed, frozen, full disk, broken settings, lock screen: 180 sessions and 18 logins, no window closed, no saved work lost. Screens that come and go: about 29 random walks.
 - Built on your word of 12-30: a second screen in construct and mc, all windows of construct at once (`Super+w`), the row "Text size", the
@@ -24,12 +24,12 @@
   Not yet in construct on 1920x1200, only for the ways by mouse (question 3).
 - Screens tried (headless): 1366x768 to 3840x2160, scale 1 to 2, text 100 to 150, two screens with different scales, docking: nothing cut or left out. Two
   faults of that round are repaired: the title of mc over its column, and Help of xp under the taskbar.
-- Install: Fedora 44 yes: install, update with the session open, downgrade, removal. An image-based Fedora 44 yes, in a virtual machine without SELinux. Arch no: its libdisplay-info 0.4 is newer than what the graphics crate of chora takes (0.3).
+- Install: Fedora 44 yes: install, update with the session open, downgrade, removal. An image-based Fedora 44 in part: in a virtual machine without SELinux the package was layered and updated, each once. Not tried there: a first install that downloads what chora needs, `rollback`, and a login to chora. Arch no: its libdisplay-info 0.4 is newer than what the graphics crate of chora takes (0.3).
 - Not tested by anyone: secureblue itself, a real login screen, a real screen or cable, a real graphics card, suspend, the microphone and brightness keys, a day of real work.
 
 ## First: the ZBook
 1. Before the update: `cp -a ~/.config/chora ~/.config/chora-rc3`, then move `~/.config/chora/flavors` away. Remove mako if it is there only for chora.
-2. Package. On secureblue or another image-based system: `rpm-ostree install --uninstall=chora ./chora-NEW.rpm`, then reboot; `rpm-ostree rollback` goes back. A plain
+2. Package. On secureblue or another image-based system, without chora in the image so far: `rpm-ostree install ./chora-NEW.rpm`; with an older chora layered (`rpm-ostree status` names it): `rpm-ostree install --uninstall=chora ./chora-NEW.rpm`. Then reboot. The way back should be `rpm-ostree rollback`; nobody tried it with chora. A plain
    install over the old one is refused there. On Fedora 44 with `dnf`: `sudo dnf install ./chora-NEW.rpm` updates, `sudo dnf downgrade` goes back. From source, in the clone on `dev`: `git pull`; `mv vendor
    vendor.old; mv .cargo/config.toml .cargo/config.toml.old`; in a Fedora 44 toolbox `sudo dnf install $(grep -vxE 'cargo|clippy|rust'
    dist/fedora-build-requires.txt)`; `cargo build --release`.

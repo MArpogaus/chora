@@ -1,27 +1,26 @@
 # Verdict of the judge (JUDGE.md; only the last one, older ones are in git)
 
-Given: 2027-01-01T04:38Z
-Since: 2026-12-31T04:44Z
+Given: 2027-01-02T04:40Z
+Since: 2027-01-01T04:38Z
 Verdict: CORRECT
 
-1. **Target.** All 199 commits serve goal 1. `swarm/render-sleep` (9 commits) left the plan: PLAN.md:66 excludes "render on demand", and
-   RULES section 2 allows renderer work only as frame times of the ZBook demand.
-2. **Repeated.** The owner wrote nothing since the last verdict. Ten questions stand at the end of the long `handover-01-03.md`; NOW.md
-   demands dialogs.
-3. **Truth.** 12-31 04:48 told the owner "Daily judge: on course"; the verdict was CORRECT. It also promised that a script lists unread
-   lines before each push; the last `unread.py` run was 15:07, before groups 20 to 23. 16:48 said group 20 was "all read in full"; in
-   4e03656c6 20 lines of a test appear in no tool result. This repeats yesterday's first point.
-4. **Code.** `StartsHere`, one field, exists four times (tiling, construct, mc, xp); three are new. The clippy ratchet runs in no CI job;
-   it needed follow-up commits in groups 20 and 23.
-5. **Books.** `handover-01-03.md:15,17,19,79` calls finished repairs "in work" and the finished construct-back draft "being made". The
-   area table in `SESSIONS.md` lists drafts long on dev as open. The disk is 94 % full.
-6. **Pace.** Groups 20 to 23 each repeated 43 to 70 gates and four tours locally, over an hour each, mostly what CI had run; yield: one
-   small older fault. RULES level 1 says "Nothing else locally". 136 longer messages went to a silent owner in a day.
+1. **Target.** All 25 commits on dev serve goal 1 or its tests. Six (d02d40451, e2181b083, 8cb33bba7, e85a696b6, 0ea18b1a2, 4d9a6f414) repair looks side by
+   side with `--output`, which the session calls "never the default": scope of 1.0, not the ZBook.
+2. **Repeated.** The owner wrote nothing. Their yes of 12-30 to delete the swarm branches "at the end" is open: the swarm ended 22:14, 58 branches are on
+   origin, its sessions are not archived.
+3. **Truth.** The hand-over says image-based Fedora "yes" and that `rollback` "goes back". The tester had reported: first install with downloads, rollback
+   and a login there not tried. The owner was told only about rollback; `docs/install.md` states it as fact. "Tested on the last code: one full local
+   round": that round ran on 9cac437ac, five commits earlier.
+4. **Code.** `scene.rs:153` (construct) repeats the focus query of `held_by_another_look` (kit). `record_subscribed` has one user. Four tests build the same
+   scene by hand.
+5. **Books.** PLAN "State": the second wave still "replays"; four questions are left, the hand-over has twelve.
+6. **Pace.** "Only what `reach.py` names" was ticked for group 24. Groups 25 to 33 then had eight local rounds: 144 gates, 24 tours. For group 33 it names 4
+   gates; 15 and two tours ran. The only red was in a gate it names. 1a135b688 removed the rule from PLAN. 54 status messages went to a silent owner.
 
-- [x] 2027-01-01 Before group 23 goes to dev, run `unread.py` over groups 19 to 23, read every line listed, make `to_dev.sh` refuse unread
-  lines, and tell the owner that both claims of 12-31 were wrong. Done 04:55: 14 commits with 70 lines, all read, no fault in them; `to_dev.sh` calls
-  `unread.py` and refuses; group 23 went through it.
-- [x] 2027-01-01 Stop work on `swarm/render-sleep`; in the hand-over, make it a question instead of January's item 0. Done: question 10; the last commit there is of 12-31 09:50.
-- [x] 2027-01-01 Run `tools/clippy-ratchet` in a CI job. Done: 6db29fdf4 (job `check`), in group 24. The four `StartsHere` are one: affa19abf.
-- [x] 2027-01-01 Locally run only what `reach.py` names; keep one full round for 01-02. Done for group 24; PLAN says it.
-- [x] 2027-01-01 Correct the stale hand-over lines and `SESSIONS.md` table; write into PLAN step 8 that the questions come as dialogs. Done. Disk: see SESSIONS.
+- [ ] 2027-01-02 Correct hand-over lines 5, 27 and 32 and the rollback sentence in `docs/install.md` (docs only); give the command for a ZBook without a
+  layered chora too; tell the owner what was not tried. Hand-over done; docs: a0bf4baea, in CI.
+- [ ] 2027-01-02 Archive the swarm sessions; delete all `swarm/*` branches except `construct-back` and `render-sleep`, after checking that each draft left
+  out is saved. Saved: `archive/swarm-drafts.bundle` holds all 58 heads (`git fetch FILE 'refs/remotes/origin/swarm/*:refs/heads/old/*'` in a clone with dev).
+- [x] 2027-01-02 Write into RULES, test level 1: no local tours or gates beyond `reach.py` without a noted reason. Done.
+- [x] 2027-01-02 Correct PLAN "State". Done.
+- [x] 2027-01-02 Put the three code leftovers of 4 into `january.md`; no code change now. Done.

@@ -12,6 +12,7 @@ Sources: `archive/pm/STRATEGY.md` (log of rounds, verbatim orders), `archive/pm/
   1. Each change: the unit tests, lints and gates that the change can reach. Nothing else locally. `tools/reach.py`, run in
      the worktree of the code, names them; run them before the push (12-28: two reds in CI that it would have named). Gates share
      a lock: one after the other, with nothing beside them, after a full `cargo build` (`cargo test` renews only some programs).
+     A gate or tour that it does not name runs here only for a reason noted in SESSIONS.md; CI runs the rest (judge, 01-02).
   2. Each push: CI runs every check in parallel. Work goes on meanwhile; a red is fixed before the next feature.
   3. A part or a look is ready: its tour, one fresh simulated user, a look at the pictures. Then dev.
   4. A milestone: every tour, the joined film, all gates.

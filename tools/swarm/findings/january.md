@@ -282,3 +282,8 @@ None kills a look or takes its keyboard. Every example of the docs is taken. Wha
   mc: the same with `presets:` without the preset `desk`. Idea: drop the keys that point nowhere, and say so.
 - construct with the assistant off: a word typed right after `Super+a` is lost (1 of 1).
 - Never tried: two keys together, `hud.yaml`, whether each value looks right.
+
+## Left behind in the code by the last groups (judge, 01-02)
+- construct: `hear_the_node_elsewhere` (`scene.rs`) asks the core again for the node with the keyboard, which `held_by_another_look` (kit, `wm/focus.rs`) asked in the same start: one question.
+- kit: `FakeCore::record_subscribed` (`testing.rs`) has one user, a test of xp.
+- Four tests build the scene "another look has the keyboard" by hand: one helper in the kit's test tools.
