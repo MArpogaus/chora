@@ -19,8 +19,10 @@ Verdict: CORRECT
 
 - [ ] 2027-01-02 Correct hand-over lines 5, 27 and 32 and the rollback sentence in `docs/install.md` (docs only); give the command for a ZBook without a
   layered chora too; tell the owner what was not tried. Hand-over done; docs: a0bf4baea, in CI.
-- [ ] 2027-01-02 Archive the swarm sessions; delete all `swarm/*` branches except `construct-back` and `render-sleep`, after checking that each draft left
-  out is saved. Saved: `archive/swarm-drafts.bundle.gz` holds all 58 heads (`gunzip`, then `git fetch FILE 'refs/remotes/origin/swarm/*:refs/heads/old/*'` in a clone with dev).
+- [x] 2027-01-02 Archive the swarm sessions; delete all `swarm/*` branches except `construct-back` and `render-sleep`, after checking that each draft left
+  out is saved. Saved: `archive/swarm-drafts.bundle.gz` holds all 58 heads (`gunzip`, then `git fetch FILE 'refs/remotes/origin/swarm/*:refs/heads/old/*'` in a clone with dev). All 25 sessions are archived; I looked at two that reported
+  unpushed work only after that: nothing of worth, the rejected draft c4e8f22b. **Not deleted:** GitHub access here refuses it (403), no way around it was tried; the
+  command for the owner stands in the hand-over.
 - [x] 2027-01-02 Write into RULES, test level 1: no local tours or gates beyond `reach.py` without a noted reason. Done.
 - [x] 2027-01-02 Correct PLAN "State". Done.
 - [x] 2027-01-02 Put the three code leftovers of 4 into `january.md`; no code change now. Done.

@@ -103,3 +103,11 @@ On 01-03 they come as dialogs, a few at a time; this list is for reading up.
 2. Text typed while a program starts goes to its window, if step 4 on the ZBook loses letters (`reports/design-typed-at-a-start.md`).
 3. Structure (decided 12-26): the stacking seam inside xp, one command for windows in every look (`window.set`), the kit in its own folder.
 4. `tools/swarm/findings/january.md`.
+
+## One command that only you can run
+You allowed on 12-30 that the `swarm/*` branches go at the end. This session may push but not delete (GitHub answers 403). All 58 are saved on `claude/session-log` in
+`archive/swarm-drafts.bundle.gz`, tried by fetching them back. In your clone; it keeps the two that wait for your answer (`construct-back`, `render-sleep`):
+
+```bash
+git push origin --delete $(git ls-remote origin 'refs/heads/swarm/*' | cut -f2 | grep -v -e construct-back -e render-sleep)
+```
