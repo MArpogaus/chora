@@ -44,8 +44,8 @@ rpm-ostree install --uninstall=chora ./chora-NEW.rpm
 systemctl reboot
 ```
 
-The system before stays in the boot menu, and `rpm-ostree rollback` goes back
-to it.
+The system before stays in the list of `rpm-ostree status`. The command to go
+back to it is `rpm-ostree rollback`; nobody has tried it with chora yet.
 
 The package installs the core `chora`, the tool `choractl`, the plugins
 and the session files. It also holds the voice agent `chora-voice` and
