@@ -213,3 +213,5 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
   the hand-over gives.
 - 01-02 04:47: ninth verdict CORRECT, five points. All sessions archived. The whitespace hook had damaged the first archive of the drafts (a bundle looks like text); it is a `.gz` now and was
   fetched back from GitHub, 58 of 58 heads equal. Branches stay: deletion refused (403). Docs commit a0bf4baea: CI 25 of 25, on dev.
+- 01-02 05:25: dev's own run on a0bf4baea 51 of 51. Sent to the owner a day early, since this machine is cleared when idle: hand-over text, package 1.7509 (sha256 cdee9507d925…), eight films.
+  Left for 01-03: the judge, the questions 0 to 11 as dialogs, the clean-up.
