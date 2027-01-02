@@ -211,5 +211,5 @@ In groups 9 to 12 (57): 871c59948 4edb2a1fc 5486bcb5d 5f974187c fb9b03467 24a2f3
   but three of the construct (two better: the picture of the demo fills its window; one strip that had just faded). Out: faults, every key alone, until 01-02 08:00.
 - 22:16: faults has ended: about 1950 valid files, none kills a look (built on 4d9a6f414 + patch C, whose code equals e9a109a52). No swarm session works any more. d37cf5417 is what
   the hand-over gives.
-- 01-02 04:55: ninth verdict CORRECT, five points. All sessions archived. The whitespace hook had damaged the first archive of the drafts (a bundle looks like text); it is a `.gz` now and was
-  fetched back from GitHub, 58 of 58 heads equal. Branches stay: deletion refused (403). Docs commit a0bf4baea in CI.
+- 01-02 04:47: ninth verdict CORRECT, five points. All sessions archived. The whitespace hook had damaged the first archive of the drafts (a bundle looks like text); it is a `.gz` now and was
+  fetched back from GitHub, 58 of 58 heads equal. Branches stay: deletion refused (403). Docs commit a0bf4baea: CI 25 of 25, on dev.

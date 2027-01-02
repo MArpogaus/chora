@@ -17,8 +17,8 @@ Verdict: CORRECT
 6. **Pace.** "Only what `reach.py` names" was ticked for group 24. Groups 25 to 33 then had eight local rounds: 144 gates, 24 tours. For group 33 it names 4
    gates; 15 and two tours ran. The only red was in a gate it names. 1a135b688 removed the rule from PLAN. 54 status messages went to a silent owner.
 
-- [ ] 2027-01-02 Correct hand-over lines 5, 27 and 32 and the rollback sentence in `docs/install.md` (docs only); give the command for a ZBook without a
-  layered chora too; tell the owner what was not tried. Hand-over done; docs: a0bf4baea, in CI.
+- [x] 2027-01-02 Correct hand-over lines 5, 27 and 32 and the rollback sentence in `docs/install.md` (docs only); give the command for a ZBook without a
+  layered chora too; tell the owner what was not tried. Done: hand-over, docs on dev (a0bf4baea), owner told 01-02 04:47.
 - [x] 2027-01-02 Archive the swarm sessions; delete all `swarm/*` branches except `construct-back` and `render-sleep`, after checking that each draft left
   out is saved. Saved: `archive/swarm-drafts.bundle.gz` holds all 58 heads (`gunzip`, then `git fetch FILE 'refs/remotes/origin/swarm/*:refs/heads/old/*'` in a clone with dev). All 25 sessions are archived; I looked at two that reported
   unpushed work only after that: nothing of worth, the rejected draft c4e8f22b. **Not deleted:** GitHub access here refuses it (403), no way around it was tried; the

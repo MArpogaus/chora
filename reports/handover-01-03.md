@@ -1,7 +1,7 @@
 # Hand-over, 3 January 2027
 
 ## Where it stands
-- `dev` = d37cf5417: 33 groups of repairs from the review of 12-30 (65 faults) and from the test sessions, each through the whole CI.
+- `dev` = a0bf4baea; its program is d37cf5417, one sentence of `docs/install.md` came after it. 33 groups of repairs from the review of 12-30 (65 faults) and from the test sessions, each through the whole CI.
 - Tested: one full local round (94 steps, five tours, none red) on 9cac437ac. Three repairs came after it; for them the checks they can reach ran here, and the whole CI ran on d37cf5417. Each look three hours in one piece at
   1920x1200: 139,680 acts, no crash, no lost key, no lost window, no leak known (`reports/long-runs.md`; there on the code of the morning of 01-01).
   Killed, frozen, full disk, broken settings, lock screen: 180 sessions and 18 logins, no window closed, no saved work lost. Screens that come and go: about 29 random walks.

@@ -13,7 +13,7 @@ notes tight. Push back on contradictions.
 - **Review by 26 readers** (12-30, commit 9f90837cf): 73 findings stand, 65 without doubles: `tools/swarm/repair/*.json`. Worst: no lock before suspend in xp, construct and mc,
   menus cut at the edge of a tile, no full screen in xp and construct, a lid that closes, a stuck modifier.
 - **Swarm** (`tools/swarm/`): repair sessions for input, outputs, render, ipc, session, tiling, xp, construct, mc, services, text-size, space-two; test sessions by area.
-- Code of the hand-over: d37cf5417 (groups 1 to 33). The swarm ended on 01-01 at 22:14; its drafts are in `archive/swarm-drafts.bundle.gz`. January: `tools/swarm/findings/january.md`.
+- dev = a0bf4baea; code of the hand-over: d37cf5417 (groups 1 to 33), after it one sentence of docs. The swarm ended on 01-01 at 22:14; its drafts are in `archive/swarm-drafts.bundle.gz`. January: `tools/swarm/findings/january.md`.
 - Questions for the hand-over: the twelve in `reports/handover-01-03.md`, as dialogs.
 - **Here:** `tests/fedora.sh COMMAND` (CHORA_ENGINE=docker, dockerd --data-root /tmp/xr/docker). Look with `df` before a big build. The links of
   `/tmp/claude-0/ct3` `plugins`, `flavors`, `crates`, `services` into `wt/fix` must exist, else gates find no art.
