@@ -1420,8 +1420,8 @@ old one for the new one, then reboot:</p>
 <div class="highlight"><pre><span></span><code>rpm-ostree<span class="w"> </span>install<span class="w"> </span>--uninstall<span class="o">=</span>chora<span class="w"> </span>./chora-NEW.rpm
 systemctl<span class="w"> </span>reboot
 </code></pre></div>
-<p>The system before stays in the boot menu, and <code>rpm-ostree rollback</code> goes back
-to it.</p>
+<p>The system before stays in the list of <code>rpm-ostree status</code>. The command to go
+back to it is <code>rpm-ostree rollback</code>; nobody has tried it with chora yet.</p>
 <p>The package installs the core <code>chora</code>, the tool <code>choractl</code>, the plugins
 and the session files. It also holds the voice agent <code>chora-voice</code> and
 the experiments <code>chora-mc</code> and <code>chora-construct</code>.</p>
