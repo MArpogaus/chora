@@ -7,7 +7,7 @@
   Killed, frozen, full disk, broken settings, lock screen: 180 sessions and 18 logins, no window closed, no saved work lost. Screens that come and go: about 29 random walks.
 - Built on your word of 12-30: a second screen in construct and mc, all windows of construct at once (`Super+w`), the row "Text size", the
   four font files of mc in the package.
-- Package: `chora-0.9.0-rc.4-1.7509.gd37cf5417.fc44.x86_64.rpm` (47 MB), built from exactly this commit; it updates the one before it in a clean Fedora 44, and all four looks
+- Package: `chora-0.9.0-rc.4-1.7509.gd37cf5417.fc44.x86_64.rpm` (47 MB), built from d37cf5417; it updates the one before it in a clean Fedora 44, and all four looks
   start from it. Films of the same programs: tiling 3:53, construct 3:48, mc 2:23, xp 5:00, a window through all four looks 0:38; each act checked, none red.
 - Simulated users, last word of each: **xp** Rolf and Ben (two screens) yes; Agnes (10 years of Windows XP) not yet: `Win+L` does not lock; the newcomer Vera not
   yet, "but it is close": the first word after the start of Inkscape goes into its picture. **tiling** the same Ben yes, at the desk and with the laptop alone. Una yes, two half days with docking.
@@ -50,7 +50,8 @@ Start with **tiling**: it has the shared window code and the most rounds of user
   If you waited, you get the window, however long it took. Go to a dialog of such a program and close it: you stay in that program. LibreOffice and Inkscape keep to it with each window; GIMP on a very slow start does not yet.
 - A file manager, an editor with a window, a browser, a viewer for pictures and an agenda are not in the package: `docs/install.md` has one line that installs them.
 - A look that cannot start shows a black screen and no word why. Ctrl+Alt+F3, move `~/.config/chora` away, log in again. The last known way into it, one own style in the settings
-  of mc, is repaired; about 1950 other valid files, each with one setting, start.
+  of mc, is repaired; about 1950 other files, each with one setting, keep no look from starting (about 475 of them were refused, with a message).
+- tiling: fewer than 9 desktops (`tags: 5`) without other `bindings` is refused, and with it the whole settings file; the notice says why.
 - Lock the screen: `Super+Shift+Escape` in every look. `Win+L` does nothing in xp; `bindings: {Super+l: lock}` in `chora-xp.yaml` makes it lock.
 - One keyboard layout for all keyboards; a change of it needs a new login.
 - Windows of GTK programs keep their own text size. `gsettings set org.gnome.desktop.interface text-scaling-factor 1.25` makes them larger, in every desktop of yours. xp speaks English in a German session.
